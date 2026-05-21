@@ -26,15 +26,16 @@ See [`docs/architecture.md`](docs/architecture.md) for view-by-view diagrams, [`
 
 ## Feature highlights
 
-- **Habits** with categories, weekly targets (1–7×/week), pause-until auto-resume, freeze days that protect streaks, sort, search, and 8 quick-start templates.
+- **Habits** with categories, weekly targets (1–7×/week), pause-until auto-resume, freeze days that protect streaks, sort, search, **8 quick-start templates including 4 psychoactive-cessation templates (smoking, alcohol, social media, caffeine)**, and **per-habit accent color** (8 presets, NULL → brand fallback).
 - **Tracking** with mood (1–10) and notes; idempotent same-day upsert.
-- **AI feedback** with locale (TR/EN), category-aware hints, and tone selector (`coach / gentle / firm / playful`). OpenAI when `OPENAI_API_KEY` is set, deterministic rule-based fallback otherwise. All output passes a safety filter.
-- **Dashboard** with consistency, streak, longest streak, weekly bar chart, GitHub-style 90-day heatmap, per-category rollup, badge strip with celebration toast, weekly insight card, mini per-habit sparklines, XP/level bar.
+- **AI feedback** with locale (TR/EN), category-aware hints, and tone selector (`coach / gentle / firm / playful`). OpenAI when `OPENAI_API_KEY` is set, deterministic rule-based fallback otherwise. **Recovery-category habits get a withdrawal-aware milestone narrative** (day 1 acute → day 3 craving peak → day 7 high-relapse window → day 14 dopamine recalibration → day 30 identity). All output passes a safety filter that blocks substance-encouraging phrases (`just one drink`, `bir kadeh zarar vermez`, etc.).
+- **Recovery support** — every habit in the `recovery` category surfaces a one-tap crisis card linking to YEDAM 115, SABİM 184, 112, 988, Samaritans 116 123, plus a built-in **4-7-8 breathing exercise** screen (clinically validated, 76 s for 4 cycles) reachable from the crisis Alert before any phone call.
+- **Dashboard** with consistency, streak, longest streak, weekly bar chart, GitHub-style 90-day heatmap (tinted to each habit's accent color), per-category rollup, badge strip with celebration toast, weekly insight card, mini per-habit sparklines, XP/level bar, **streak milestone toasts at 7 / 14 / 30 days** (recovery-aware text variants), and a **Mood × Consistency Pearson correlation** insight aggregated across all habits.
 - **Reminders** (cron-driven push) with quiet hours and per-user opt-out for the weekly digest.
 - **Notification feed** persisting every push the system sends.
 - **Privacy** — JSON + CSV export, JSON + CSV import, account deletion, opt-out toggles.
-- **Mobile polish** — onboarding, dark theme, compact density mode, TR/EN i18n, accessibility (roles, states, hints), offline banner, haptics on log, level-up + badge unlock toasts, share streak text + share progress card SVG.
-- **Operability** — Sentry (no-op when DSN missing) on both ends, `/api/health` + `/api/version`, `@nestjs/throttler` rate limits with stricter cap on AI feedback, helmet headers, audit log of 5xx errors at `/api/admin/errors`, platform insights at `/api/admin/insights`.
+- **Mobile polish** — onboarding with **AI tone quiz** (saves default to AsyncStorage), animated **splash loader** (☀️ Reveil mark + fade-in slide-up), **Light / Dark / System theme** with live OS color-scheme tracking, compact density mode, TR/EN i18n, accessibility (roles, states, hints), offline banner, haptics on log, **success toast on Mark Done + freeze toast**, level-up + badge unlock toasts, share streak text + share progress card SVG, **skeleton loaders** on Dashboard while loading, **empty-state CTAs** across 4 screens, **pull-to-refresh** on Reminders / Feedback / Notifications, **long-press to copy** AI feedback to clipboard, **search-result highlighting** on habits list, **in-app glossary** (6 behavioral-science terms with ⓘ tooltips), **3-step app tour** shown once on first launch.
+- **Operability** — Sentry (no-op when DSN missing) on both ends, `/api/health` (now including **AI engine round-trip latency + status**), `/api/version` (now exposing **git sha + build time**), `@nestjs/throttler` rate limits with stricter cap on AI feedback (**user-facing 429 banner via global toast**), helmet headers, audit log of 5xx errors at `/api/admin/errors`, platform insights at `/api/admin/insights`.
 
 ## Quick start
 
