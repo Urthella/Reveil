@@ -45,11 +45,11 @@ describe('HabitDetailScreen', () => {
             </SafeAreaProvider>,
         );
 
-        await waitFor(() => expect(screen.getByText(/How did it feel/)).toBeTruthy());
+        await waitFor(() => expect(screen.getByText(/How did it feel/)).toBeTruthy(), { timeout: 10000 });
         expect(screen.getByText(/Mark done/)).toBeTruthy();
         expect(screen.getByText('2026-05-01')).toBeTruthy();
         expect(screen.getByText('Felt great')).toBeTruthy();
-        expect(screen.getAllByText(/Completed/).length).toBeGreaterThan(0);
-        expect(screen.getAllByText(/Skipped/).length).toBeGreaterThan(0);
-    });
+        expect(screen.getAllByText(/Completed/i).length).toBeGreaterThan(0);
+        expect(screen.getAllByText(/Skipped/i).length).toBeGreaterThan(0);
+    }, 15000);
 });

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Card from '../components/Card';
+import Chip from '../components/Chip';
 import PrimaryButton from '../components/PrimaryButton';
 import Toggle from '../components/Toggle';
 import XpBar from '../components/XpBar';
@@ -10,6 +11,8 @@ import { authService, dashboardService, LevelInfo } from '../services/api';
 import { getLocale, setLocale, subscribeLocale, t } from '../services/i18n';
 import { prefs } from '../services/preferences';
 import { setDensity, useDensity } from '../services/density';
+import { setThemePreference, useThemePreference, ThemePreference } from '../services/theme';
+import { PreferredTone } from '../services/preferences';
 import { colors, radius, spacing, typography } from '../theme';
 
 interface ProfileData {
@@ -29,6 +32,7 @@ export default function ProfileScreen({ navigation }: any) {
     const [savingQuiet, setSavingQuiet] = useState(false);
     const [digestEnabled, setDigestEnabled] = useState(true);
     const [levelInfo, setLevelInfo] = useState<LevelInfo | null>(null);
+    const tr = locale === 'tr';
 
     useEffect(() => subscribeLocale(setLocaleState), []);
 
@@ -116,9 +120,7 @@ export default function ProfileScreen({ navigation }: any) {
                     text: t('common.confirm'),
                     style: 'destructive',
                     onPress: async () => {
-                        try {
-                            await authService.deleteMe();
-                        } catch {
+                        try { await authService.deleteMe(); } catch {
                             // ignore — fall through to local cleanup so the user can always escape
                         }
                         await prefs.setOnboarded(false);
@@ -142,14 +144,9 @@ export default function ProfileScreen({ navigation }: any) {
             try {
                 Sharing = require('expo-sharing');
                 // expo-file-system v55+ keeps the cacheDirectory API under /legacy.
-                try {
-                    FileSystem = require('expo-file-system/legacy');
-                } catch {
-                    FileSystem = require('expo-file-system');
-                }
-            } catch {
-                /* sharing not available */
-            }
+                try { FileSystem = require('expo-file-system/legacy'); }
+                catch { FileSystem = require('expo-file-system'); }
+            } catch { /* sharing not available */ }
 
             if (FileSystem && Sharing && (await Sharing.isAvailableAsync())) {
                 const path = `${FileSystem.cacheDirectory}reveil-export-${Date.now()}.json`;
@@ -171,99 +168,110 @@ export default function ProfileScreen({ navigation }: any) {
     return (
         <SafeAreaView style={styles.safe} edges={['bottom']}>
             <ScrollView contentContainerStyle={styles.content}>
-                <Card>
-                    <Text style={typography.h3}>{t('profile.title')}</Text>
-                    <Text style={[typography.body, { marginTop: spacing.s }]}>
+                {/* Identity hero */}
+                <Card tone="accent" elevation="md">
+                    <Text style={typography.overline}>{tr ? 'HESAP' : 'ACCOUNT'}</Text>
+                    <Text style={[typography.h1, { marginTop: spacing.xxs }]}>
                         {profile?.displayName ?? user?.email ?? '—'}
                     </Text>
-                    <Text style={typography.caption}>{profile?.email ?? user?.email ?? ''}</Text>
-                    {mock ? (
-                        <Text style={[typography.caption, { color: colors.warning, marginTop: spacing.s }]}>
-                            Mock auth mode — no Firebase project configured.
+                    {profile?.email || user?.email ? (
+                        <Text style={[typography.caption, { marginTop: spacing.xxs }]}>
+                            {profile?.email ?? user?.email}
                         </Text>
+                    ) : null}
+                    {mock ? (
+                        <View style={styles.mockBadge}>
+                            <Text style={styles.mockBadgeText}>
+                                {tr ? '⚠ Demo mod · Firebase yapılandırılmadı' : '⚠ Mock auth — no Firebase project configured'}
+                            </Text>
+                        </View>
+                    ) : null}
+                    {levelInfo ? (
+                        <View style={{ marginTop: spacing.m, paddingTop: spacing.m, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderSubtle }}>
+                            <XpBar progress={levelInfo} />
+                        </View>
                     ) : null}
                 </Card>
 
-                {levelInfo ? (
-                    <Card>
-                        <XpBar progress={levelInfo} />
-                    </Card>
-                ) : null}
-
-                <Card>
-                    <Text style={typography.h3}>{t('profile.language')}</Text>
-                    <View style={[styles.row, { marginTop: spacing.s }]}>
-                        <LangChip
-                            code="en"
-                            current={locale}
+                {/* Language */}
+                <SettingsCard
+                    overline={tr ? 'TERCİHLER' : 'PREFERENCES'}
+                    title={t('profile.language')}
+                >
+                    <View style={styles.chipRow}>
+                        <Chip
+                            label="English"
+                            icon="🇬🇧"
+                            selected={locale === 'en'}
                             onPress={async () => {
                                 await setLocale('en');
                                 authService.updatePreferences({ locale: 'en' }).catch(() => undefined);
                             }}
-                            label="English"
                         />
-                        <LangChip
-                            code="tr"
-                            current={locale}
+                        <Chip
+                            label="Türkçe"
+                            icon="🇹🇷"
+                            selected={locale === 'tr'}
                             onPress={async () => {
                                 await setLocale('tr');
                                 authService.updatePreferences({ locale: 'tr' }).catch(() => undefined);
                             }}
-                            label="Türkçe"
                         />
                     </View>
-                </Card>
+                </SettingsCard>
 
-                <Card>
-                    <Text style={typography.h3}>{getLocale() === 'tr' ? 'Sessiz saatler' : 'Quiet hours'}</Text>
-                    <Text style={[typography.caption, { marginTop: spacing.s }]}>
-                        {getLocale() === 'tr'
-                            ? 'Bu aralıkta hatırlatma push\'ı gönderilmez. HH:mm formatında.'
-                            : 'No reminder pushes will be sent during this window. HH:mm.'}
-                    </Text>
+                {/* Theme */}
+                <SettingsCard title={t('profile.theme')}>
+                    <ThemeSwitcher />
+                </SettingsCard>
+
+                {/* Density */}
+                <SettingsCard
+                    title={tr ? 'Kompakt mod' : 'Compact mode'}
+                    subtitle={tr ? 'Daha sıkı yerleşim — kart aralıkları azalır.' : 'Tighter layout — reduces card spacing.'}
+                    trailing={<DensitySwitch />}
+                />
+
+                {/* AI tone */}
+                <SettingsCard
+                    title={tr ? 'AI ton tercihi' : 'AI tone preference'}
+                    subtitle={tr ? 'AI geri bildirim ekranı bu varsayılan tonu yükler.' : 'The AI feedback screen loads this default tone.'}
+                >
+                    <TonePicker />
+                </SettingsCard>
+
+                {/* Quiet hours */}
+                <SettingsCard
+                    overline={tr ? 'BİLDİRİMLER' : 'NOTIFICATIONS'}
+                    title={tr ? 'Sessiz saatler' : 'Quiet hours'}
+                    subtitle={tr
+                        ? 'Bu aralıkta hatırlatma push\'ı gönderilmez. HH:mm formatında.'
+                        : 'No reminder pushes will be sent during this window. HH:mm.'}
+                >
                     <View style={[styles.row, { marginTop: spacing.s }]}>
-                        <TextInput
-                            style={[styles.input, { flex: 1 }]}
-                            value={quietStart}
-                            onChangeText={setQuietStart}
-                            placeholder="22:00"
-                            placeholderTextColor={colors.textMuted}
-                            keyboardType="numbers-and-punctuation"
-                        />
-                        <TextInput
-                            style={[styles.input, { flex: 1 }]}
-                            value={quietEnd}
-                            onChangeText={setQuietEnd}
-                            placeholder="07:00"
-                            placeholderTextColor={colors.textMuted}
-                            keyboardType="numbers-and-punctuation"
-                        />
+                        <TimeInput value={quietStart} onChange={setQuietStart} placeholder="22:00" label={tr ? 'Sessiz başlangıç' : 'Quiet hours start'} />
+                        <Text style={[typography.caption, { alignSelf: 'center' }]}>→</Text>
+                        <TimeInput value={quietEnd} onChange={setQuietEnd} placeholder="07:00" label={tr ? 'Sessiz bitiş' : 'Quiet hours end'} />
                     </View>
                     <PrimaryButton
                         title={t('common.save')}
-                        variant="ghost"
+                        tone="success"
+                        size="md"
                         onPress={saveQuietHours}
                         loading={savingQuiet}
+                        style={{ marginTop: spacing.m }}
                     />
-                </Card>
+                </SettingsCard>
 
-                <Card>
-                    <Text style={typography.h3}>{t('profile.notifications')}</Text>
-                    <PrimaryButton
-                        title="Open reminders"
-                        variant="ghost"
-                        onPress={() => navigation.navigate('Reminders')}
-                        style={{ marginTop: spacing.s }}
-                    />
-                    <View style={[styles.toggleRow, { marginTop: spacing.m }]}>
+                {/* Notifications */}
+                <SettingsCard title={t('profile.notifications')}>
+                    <View style={styles.toggleRow}>
                         <View style={{ flex: 1 }}>
                             <Text style={typography.bodyStrong}>
-                                {getLocale() === 'tr' ? 'Haftalık özet' : 'Weekly digest'}
+                                {tr ? 'Haftalık özet' : 'Weekly digest'}
                             </Text>
                             <Text style={typography.caption}>
-                                {getLocale() === 'tr'
-                                    ? 'Pazar akşamı bir özet bildirimi al.'
-                                    : 'Receive a Sunday-evening summary push.'}
+                                {tr ? 'Pazar akşamı bir özet bildirimi al.' : 'Receive a Sunday-evening summary push.'}
                             </Text>
                         </View>
                         <Toggle
@@ -272,66 +280,103 @@ export default function ProfileScreen({ navigation }: any) {
                             accessibilityLabel="Weekly digest"
                         />
                     </View>
-                </Card>
+                    <PrimaryButton
+                        title={tr ? 'Hatırlatmaları aç' : 'Open reminders'}
+                        icon="🔔"
+                        tone="tonal"
+                        size="md"
+                        onPress={() => navigation.navigate('Reminders')}
+                        style={{ marginTop: spacing.m }}
+                    />
+                </SettingsCard>
 
-                <Card>
-                    <Text style={typography.h3}>
-                        {getLocale() === 'tr' ? 'Veri dışa aktarımı' : 'Data export'}
-                    </Text>
-                    <Text style={[typography.caption, { marginTop: spacing.s }]}>
-                        {getLocale() === 'tr'
-                            ? 'Tüm verini JSON ya da CSV olarak indir.'
-                            : 'Download all of your data as JSON or CSV.'}
-                    </Text>
+                {/* Data export */}
+                <SettingsCard
+                    overline={tr ? 'VERİ' : 'DATA'}
+                    title={tr ? 'Veri dışa aktarımı' : 'Data export'}
+                    subtitle={tr ? 'Tüm verini JSON ya da CSV olarak indir.' : 'Download all of your data as JSON or CSV.'}
+                >
+                    <View style={[styles.row, { marginTop: spacing.s }]}>
+                        <PrimaryButton title="JSON" icon="{ }" tone="tonal" onPress={onExport} style={{ flex: 1 }} />
+                        <PrimaryButton title="CSV"  icon="📊" tone="tonal" onPress={onExportCsv} style={{ flex: 1 }} />
+                    </View>
+                </SettingsCard>
+
+                {/* About */}
+                <SettingsCard
+                    overline={tr ? 'BİLGİ' : 'INFO'}
+                    title={t('profile.about')}
+                    subtitle="Reveil 1.0.0 · Konya Food and Agriculture University · COMP4901"
+                >
                     <View style={[styles.row, { marginTop: spacing.s }]}>
                         <PrimaryButton
-                            title="JSON"
-                            variant="ghost"
-                            onPress={onExport}
+                            title={tr ? 'Gizlilik' : 'Privacy'}
+                            icon="🛡"
+                            tone="ghost"
+                            size="md"
+                            onPress={() => navigation.navigate('Privacy')}
                             style={{ flex: 1 }}
                         />
                         <PrimaryButton
-                            title="CSV"
-                            variant="ghost"
-                            onPress={onExportCsv}
+                            title={tr ? 'Yönetici' : 'Admin'}
+                            icon="🔐"
+                            tone="ghost"
+                            size="md"
+                            onPress={() => navigation.navigate('Admin')}
+                            accessibilityHint={tr ? 'Platform içgörüleri ve hata günlüğü' : 'Platform insights and error log'}
                             style={{ flex: 1 }}
                         />
                     </View>
-                </Card>
+                </SettingsCard>
 
-                <Card>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <View style={{ flex: 1 }}>
-                            <Text style={typography.h3}>
-                                {getLocale() === 'tr' ? 'Kompakt mod' : 'Compact mode'}
-                            </Text>
-                            <Text style={[typography.caption, { marginTop: spacing.xs }]}>
-                                {getLocale() === 'tr'
-                                    ? 'Daha sıkı yerleşim — kart aralıkları azalır.'
-                                    : 'Tighter layout — reduces card spacing.'}
-                            </Text>
-                        </View>
-                        <DensitySwitch />
-                    </View>
-                </Card>
-
-                <Card>
-                    <Text style={typography.h3}>{t('profile.about')}</Text>
-                    <Text style={[typography.caption, { marginTop: spacing.s }]}>
-                        Reveil 1.0.0 · Konya Food and Agriculture University · COMP4901
-                    </Text>
-                    <PrimaryButton
-                        title={getLocale() === 'tr' ? 'Gizlilik' : 'Privacy'}
-                        variant="ghost"
-                        onPress={() => navigation.navigate('Privacy')}
-                        style={{ marginTop: spacing.s }}
-                    />
-                </Card>
-
-                <PrimaryButton title={t('profile.signOut')} onPress={onSignOut} />
-                <PrimaryButton title={t('profile.deleteAccount')} variant="ghost" onPress={onDelete} />
+                {/* Account actions */}
+                <View style={{ gap: spacing.s, marginTop: spacing.s }}>
+                    <PrimaryButton title={t('profile.signOut')} tone="primary" size="lg" onPress={onSignOut} />
+                    <PrimaryButton title={t('profile.deleteAccount')} tone="danger" size="md" onPress={onDelete} />
+                </View>
             </ScrollView>
         </SafeAreaView>
+    );
+}
+
+/** Tiny wrapper that pairs SectionHeader-style top with a Card body.
+ * `trailing` puts a right-aligned control next to the title row (used by
+ * the compact-mode toggle so we don't waste a full card body). */
+interface SettingsCardProps {
+    title: string;
+    overline?: string;
+    subtitle?: string;
+    trailing?: React.ReactNode;
+    children?: React.ReactNode;
+}
+function SettingsCard({ title, overline, subtitle, trailing, children }: SettingsCardProps) {
+    return (
+        <Card>
+            <View style={styles.settingsHead}>
+                <View style={{ flex: 1 }}>
+                    {overline ? <Text style={typography.overline}>{overline}</Text> : null}
+                    <Text style={typography.h3}>{title}</Text>
+                    {subtitle ? <Text style={[typography.caption, { marginTop: spacing.xxs }]}>{subtitle}</Text> : null}
+                </View>
+                {trailing}
+            </View>
+            {children ? <View style={{ marginTop: spacing.s }}>{children}</View> : null}
+        </Card>
+    );
+}
+
+function TimeInput({ value, onChange, placeholder, label }: { value: string; onChange: (s: string) => void; placeholder: string; label: string }) {
+    return (
+        <TextInput
+            style={styles.input}
+            value={value}
+            onChangeText={onChange}
+            placeholder={placeholder}
+            placeholderTextColor={colors.textMuted}
+            keyboardType="numbers-and-punctuation"
+            maxLength={5}
+            accessibilityLabel={label}
+        />
     );
 }
 
@@ -346,45 +391,103 @@ function DensitySwitch() {
     );
 }
 
-function LangChip({
-    code,
-    current,
-    label,
-    onPress,
-}: {
-    code: 'en' | 'tr';
-    current: string;
-    label: string;
-    onPress: () => void;
-}) {
-    const selected = current === code;
+function TonePicker() {
+    const [tone, setTone] = useState<PreferredTone>('coach');
+    const tr = getLocale() === 'tr';
+    useEffect(() => {
+        prefs.getPreferredTone().then((t) => {
+            if (t) setTone(t);
+        });
+    }, []);
+    const TONES: { key: PreferredTone; icon: string; en: string; tr: string }[] = [
+        { key: 'coach',   icon: '🎯', en: 'Coach',   tr: 'Koç' },
+        { key: 'gentle',  icon: '🌸', en: 'Gentle',  tr: 'Yumuşak' },
+        { key: 'firm',    icon: '⚡', en: 'Firm',    tr: 'Net' },
+        { key: 'playful', icon: '🎈', en: 'Playful', tr: 'Eğlenceli' },
+    ];
+    const onSelect = async (next: PreferredTone) => {
+        setTone(next);
+        await prefs.setPreferredTone(next);
+    };
     return (
-        <Pressable onPress={onPress} style={[styles.chip, selected ? styles.chipSelected : null]}>
-            <Text style={[typography.caption, selected ? { color: colors.text } : null]}>{label}</Text>
-        </Pressable>
+        <View style={styles.chipRow}>
+            {TONES.map((tn) => (
+                <Chip
+                    key={tn.key}
+                    label={tr ? tn.tr : tn.en}
+                    icon={tn.icon}
+                    selected={tone === tn.key}
+                    onPress={() => onSelect(tn.key)}
+                />
+            ))}
+        </View>
+    );
+}
+
+function ThemeSwitcher() {
+    const [pref] = useThemePreference();
+    const options: { key: ThemePreference; icon: string; labelKey: string }[] = [
+        { key: 'system', icon: '🪄', labelKey: 'profile.themeSystem' },
+        { key: 'light',  icon: '☀',  labelKey: 'profile.themeLight'  },
+        { key: 'dark',   icon: '🌙', labelKey: 'profile.themeDark'   },
+    ];
+    const onSelect = async (key: ThemePreference) => {
+        if (key === pref) return;
+        await setThemePreference(key);
+        Alert.alert(t('profile.themeRestartTitle'), t('profile.themeRestartBody'));
+    };
+    return (
+        <View style={styles.chipRow}>
+            {options.map((o) => (
+                <Chip
+                    key={o.key}
+                    label={t(o.labelKey)}
+                    icon={o.icon}
+                    selected={pref === o.key}
+                    onPress={() => onSelect(o.key)}
+                />
+            ))}
+        </View>
     );
 }
 
 const styles = StyleSheet.create({
     safe: { flex: 1, backgroundColor: colors.background },
-    content: { padding: spacing.l, gap: spacing.m },
+    content: { padding: spacing.l, gap: spacing.m, paddingBottom: spacing.xxl },
     row: { flexDirection: 'row', gap: spacing.s },
-    chip: {
-        paddingVertical: spacing.s,
-        paddingHorizontal: spacing.m,
-        borderRadius: radius.pill,
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: colors.surface,
+
+    chipRow: { flexDirection: 'row', gap: spacing.s, flexWrap: 'wrap' },
+
+    settingsHead: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.m,
     },
-    chipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
+    toggleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.m },
+
     input: {
-        backgroundColor: colors.surface,
+        flex: 1,
+        backgroundColor: colors.surfaceAlt,
         color: colors.text,
         borderRadius: radius.m,
         padding: spacing.m,
         borderWidth: 1,
         borderColor: colors.border,
+        textAlign: 'center',
+        fontSize: 16,
+        letterSpacing: 1.2,
     },
-    toggleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.m },
+
+    mockBadge: {
+        marginTop: spacing.m,
+        paddingHorizontal: spacing.s,
+        paddingVertical: spacing.xs,
+        backgroundColor: colors.warningSoft,
+        borderRadius: radius.s,
+        alignSelf: 'flex-start',
+    },
+    mockBadgeText: {
+        ...typography.micro,
+        color: colors.warning,
+    },
 });

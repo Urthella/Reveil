@@ -3,8 +3,11 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, Vi
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import Card from '../components/Card';
+import EmptyState from '../components/EmptyState';
 import PrimaryButton from '../components/PrimaryButton';
+import SectionHeader from '../components/SectionHeader';
 import { habitsService, Habit } from '../services/api';
+import { getLocale, t } from '../services/i18n';
 import { colors, radius, spacing, typography } from '../theme';
 
 export default function HabitsScreen({ navigation }: any) {
@@ -14,6 +17,7 @@ export default function HabitsScreen({ navigation }: any) {
     const [reorderMode, setReorderMode] = useState(false);
     const [query, setQuery] = useState('');
     const [debouncedQuery, setDebouncedQuery] = useState('');
+    const tr = getLocale() === 'tr';
 
     // Debounce keystrokes so we don't hammer the API while the user types.
     useEffect(() => {
@@ -71,92 +75,168 @@ export default function HabitsScreen({ navigation }: any) {
         );
     }
 
+    const activeCount = habits.filter((h) => h.active !== false).length;
+
     return (
         <SafeAreaView style={styles.safe} edges={['bottom']}>
             <FlatList
                 data={habits}
                 keyExtractor={(h) => h.id}
-                contentContainerStyle={{ padding: spacing.l, gap: spacing.s }}
+                contentContainerStyle={{ padding: spacing.l, gap: spacing.s, paddingBottom: spacing.xxl }}
                 ItemSeparatorComponent={() => <View style={{ height: spacing.s }} />}
                 ListHeaderComponent={
-                    <View style={{ gap: spacing.s }}>
-                        <TextInput
-                            style={styles.search}
-                            value={query}
-                            onChangeText={setQuery}
-                            placeholder="Search habits…"
-                            placeholderTextColor={colors.textMuted}
-                            autoCorrect={false}
-                            autoCapitalize="none"
-                            accessibilityLabel="Search habits"
-                            editable={!reorderMode}
-                        />
-                        <View style={{ flexDirection: 'row', gap: spacing.s }}>
+                    <View style={{ gap: spacing.m }}>
+                        {/* Search — rounded surface with leading glyph */}
+                        <View style={styles.searchWrap}>
+                            <Text style={styles.searchIcon}>🔍</Text>
+                            <TextInput
+                                style={styles.searchInput}
+                                value={query}
+                                onChangeText={setQuery}
+                                placeholder={tr ? 'Alışkanlık ara…' : 'Search habits…'}
+                                placeholderTextColor={colors.textMuted}
+                                autoCorrect={false}
+                                autoCapitalize="none"
+                                accessibilityLabel="Search habits"
+                                editable={!reorderMode}
+                            />
+                            {query ? (
+                                <Pressable
+                                    onPress={() => setQuery('')}
+                                    accessibilityLabel="Clear search"
+                                    accessibilityRole="button"
+                                    hitSlop={8}
+                                >
+                                    <Text style={styles.searchClear}>✕</Text>
+                                </Pressable>
+                            ) : null}
+                        </View>
+
+                        {/* Action row */}
+                        <View style={styles.actions}>
                             <PrimaryButton
-                                title="Add habit"
+                                title={tr ? 'Alışkanlık ekle' : 'Add habit'}
+                                icon="＋"
+                                tone="primary"
+                                size="md"
                                 onPress={() => navigation.navigate('CreateHabit')}
-                                style={{ flex: 1 }}
+                                style={{ flex: 2 }}
                             />
                             <PrimaryButton
-                                title={reorderMode ? 'Done' : '↕ Reorder'}
-                                variant={reorderMode ? 'primary' : 'ghost'}
+                                title={reorderMode ? (tr ? 'Tamam' : 'Done') : (tr ? 'Sırala' : 'Reorder')}
+                                icon={reorderMode ? '✓' : '↕'}
+                                tone={reorderMode ? 'success' : 'tonal'}
+                                size="md"
                                 onPress={() => setReorderMode((v) => !v)}
                                 style={{ flex: 1 }}
                             />
                         </View>
+
+                        <SectionHeader
+                            overline={tr ? 'TAKİP' : 'TRACKING'}
+                            title={tr ? `${activeCount} alışkanlık` : `${activeCount} ${activeCount === 1 ? 'habit' : 'habits'}`}
+                        />
                     </View>
                 }
                 renderItem={({ item, index }) => {
                     const paused = item.active === false;
                     const isFirst = index === 0;
                     const isLast = index === habits.length - 1;
+                    const accent = item.color || colors.primary;
                     return (
-                        <Card style={paused ? { opacity: 0.6 } : undefined}>
+                        <Card
+                            style={{
+                                opacity: paused ? 0.65 : 1,
+                                borderLeftWidth: 4,
+                                borderLeftColor: accent,
+                            }}
+                        >
                             <View style={styles.headerRow}>
                                 <View style={{ flex: 1 }}>
                                     <Text style={typography.bodyStrong}>
-                                        {paused ? '⏸️ ' : ''}{item.title}
+                                        {paused ? '⏸️ ' : ''}
+                                        <HighlightedText text={item.title} query={query} />
                                     </Text>
                                     <Text style={typography.caption}>
                                         {item.frequency}
                                         {item.timeOfDay ? ` · ${item.timeOfDay}` : ''}
                                     </Text>
                                 </View>
-                                <View style={styles.arrows}>
-                                    <ArrowButton
-                                        label="↑"
-                                        disabled={isFirst || reordering}
-                                        onPress={() => move(item.id, 'up')}
-                                        accessibilityLabel="Move up"
-                                    />
-                                    <ArrowButton
-                                        label="↓"
-                                        disabled={isLast || reordering}
-                                        onPress={() => move(item.id, 'down')}
-                                        accessibilityLabel="Move down"
-                                    />
-                                </View>
+                                {reorderMode ? (
+                                    <View style={styles.arrows}>
+                                        <ArrowButton
+                                            label="↑"
+                                            disabled={isFirst || reordering}
+                                            onPress={() => move(item.id, 'up')}
+                                            accessibilityLabel="Move up"
+                                        />
+                                        <ArrowButton
+                                            label="↓"
+                                            disabled={isLast || reordering}
+                                            onPress={() => move(item.id, 'down')}
+                                            accessibilityLabel="Move down"
+                                        />
+                                    </View>
+                                ) : null}
                             </View>
                             {item.description && !reorderMode ? (
                                 <Text style={[typography.body, { marginTop: spacing.s }]}>{item.description}</Text>
                             ) : null}
                             {!reorderMode ? (
-                                <View style={{ marginTop: spacing.m }}>
-                                    <PrimaryButton
-                                        title="Open"
-                                        variant="ghost"
-                                        onPress={() =>
-                                            navigation.navigate('HabitDetail', { habitId: item.id, title: item.title })
-                                        }
-                                    />
-                                </View>
+                                <PrimaryButton
+                                    title={tr ? 'Aç' : 'Open'}
+                                    tone="tonal"
+                                    size="md"
+                                    onPress={() =>
+                                        navigation.navigate('HabitDetail', { habitId: item.id, title: item.title })
+                                    }
+                                    accessibilityLabel={`Open ${item.title}`}
+                                    accessibilityHint={`Opens the detail screen for ${item.title} (${item.category})`}
+                                    style={{ marginTop: spacing.m }}
+                                />
                             ) : null}
                         </Card>
                     );
                 }}
-                ListEmptyComponent={<Text style={typography.body}>No habits yet — tap “Add habit”.</Text>}
+                ListEmptyComponent={
+                    <EmptyState
+                        icon="🌱"
+                        title={t('empty.habitsTitle')}
+                        body={t('empty.habitsBody')}
+                        ctaLabel={t('dashboard.addHabit')}
+                        onCtaPress={() => navigation.navigate('CreateHabit')}
+                    />
+                }
             />
         </SafeAreaView>
+    );
+}
+
+/** Renders `text` with case-insensitive substring matches against `query`
+ * wrapped in a colored span. Used in the habits list so the user can see
+ * exactly which characters their search hit. */
+function HighlightedText({ text, query }: { text: string; query: string }) {
+    const q = query.trim();
+    if (!q) return <Text>{text}</Text>;
+    const lower = text.toLowerCase();
+    const needle = q.toLowerCase();
+    const parts: { chunk: string; hit: boolean }[] = [];
+    let i = 0;
+    while (i < text.length) {
+        const idx = lower.indexOf(needle, i);
+        if (idx < 0) { parts.push({ chunk: text.slice(i), hit: false }); break; }
+        if (idx > i) parts.push({ chunk: text.slice(i, idx), hit: false });
+        parts.push({ chunk: text.slice(idx, idx + needle.length), hit: true });
+        i = idx + needle.length;
+    }
+    return (
+        <Text>
+            {parts.map((p, n) => (
+                <Text key={n} style={p.hit ? { color: colors.primary, fontWeight: '700' } : undefined}>
+                    {p.chunk}
+                </Text>
+            ))}
+        </Text>
     );
 }
 
@@ -191,8 +271,8 @@ const styles = StyleSheet.create({
     headerRow: { flexDirection: 'row', alignItems: 'center' },
     arrows: { flexDirection: 'row', gap: spacing.xs, marginLeft: spacing.s },
     arrow: {
-        width: 36,
-        height: 36,
+        width: 44,
+        height: 44,
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: radius.m,
@@ -200,13 +280,30 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: colors.border,
     },
-    arrowDisabled: { opacity: 0.5 },
-    search: {
+    arrowDisabled: { opacity: 0.4 },
+
+    actions: { flexDirection: 'row', gap: spacing.s },
+
+    searchWrap: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.s,
         backgroundColor: colors.surface,
-        color: colors.text,
         borderRadius: radius.m,
-        padding: spacing.m,
         borderWidth: 1,
         borderColor: colors.border,
+        paddingHorizontal: spacing.m,
+    },
+    searchIcon: { fontSize: 16, opacity: 0.7 },
+    searchInput: {
+        flex: 1,
+        color: colors.text,
+        paddingVertical: spacing.m,
+        fontSize: 16,
+    },
+    searchClear: {
+        fontSize: 14,
+        color: colors.textMuted,
+        paddingHorizontal: spacing.xs,
     },
 });

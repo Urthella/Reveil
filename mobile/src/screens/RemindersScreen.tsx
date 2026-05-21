@@ -1,26 +1,30 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import Card from '../components/Card';
+import Chip from '../components/Chip';
+import EmptyState from '../components/EmptyState';
 import PrimaryButton from '../components/PrimaryButton';
+import SectionHeader from '../components/SectionHeader';
 import { habitsService, Habit } from '../services/api';
 import { registerForPush, remindersService } from '../services/notifications';
-import { t } from '../services/i18n';
+import { getLocale, t } from '../services/i18n';
 import { colors, radius, spacing, typography } from '../theme';
 
 const WEEKDAYS = [
-    { id: '1', label: 'Mo' },
-    { id: '2', label: 'Tu' },
-    { id: '3', label: 'We' },
-    { id: '4', label: 'Th' },
-    { id: '5', label: 'Fr' },
-    { id: '6', label: 'Sa' },
-    { id: '7', label: 'Su' },
+    { id: '1', label: 'Mo', tr: 'Pt' },
+    { id: '2', label: 'Tu', tr: 'Sa' },
+    { id: '3', label: 'We', tr: 'Ça' },
+    { id: '4', label: 'Th', tr: 'Pe' },
+    { id: '5', label: 'Fr', tr: 'Cu' },
+    { id: '6', label: 'Sa', tr: 'Ct' },
+    { id: '7', label: 'Su', tr: 'Pz' },
 ];
 
 export default function RemindersScreen({ navigation }: any) {
     const [reminders, setReminders] = useState<Awaited<ReturnType<typeof remindersService.list>>>([]);
+    const [refreshing, setRefreshing] = useState(false);
     const [habits, setHabits] = useState<Habit[]>([]);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
@@ -29,6 +33,7 @@ export default function RemindersScreen({ navigation }: any) {
     const [habitId, setHabitId] = useState<string | undefined>();
     const [days, setDays] = useState<Set<string>>(new Set(WEEKDAYS.map((d) => d.id)));
     const [message, setMessage] = useState('');
+    const tr = getLocale() === 'tr';
 
     const load = useCallback(async () => {
         const [r, h] = await Promise.all([remindersService.list(), habitsService.list()]);
@@ -64,7 +69,7 @@ export default function RemindersScreen({ navigation }: any) {
             return;
         }
         if (days.size === 0) {
-            Alert.alert('Pick at least one day');
+            Alert.alert(tr ? 'En az bir gün seç' : 'Pick at least one day');
             return;
         }
         setSubmitting(true);
@@ -93,15 +98,15 @@ export default function RemindersScreen({ navigation }: any) {
         const token = await registerForPush();
         if (!token) {
             Alert.alert(
-                'Push not available',
+                tr ? 'Push kullanılamıyor' : 'Push not available',
                 Platform.OS === 'web'
-                    ? 'Push notifications need a physical iOS or Android device.'
-                    : 'Permission denied or running in a simulator.',
+                    ? (tr ? 'Push bildirimler fiziksel cihaz gerektirir.' : 'Push notifications need a physical iOS or Android device.')
+                    : (tr ? 'İzin reddedildi ya da simülatörde çalışıyorsun.' : 'Permission denied or running in a simulator.'),
             );
             return;
         }
         const res = await remindersService.sendTestPush();
-        Alert.alert('Test sent', `Server dispatched ${res.sent} message(s).`);
+        Alert.alert(tr ? 'Test gönderildi' : 'Test sent', `${tr ? 'Sunucu' : 'Server dispatched'} ${res.sent} ${tr ? 'mesaj iletti' : 'message(s)'}.`);
     };
 
     if (loading) {
@@ -119,97 +124,143 @@ export default function RemindersScreen({ navigation }: any) {
                 keyExtractor={(r) => r.id}
                 contentContainerStyle={styles.content}
                 ItemSeparatorComponent={() => <View style={{ height: spacing.s }} />}
+                refreshControl={
+                    <RefreshControl
+                        refreshing={refreshing}
+                        tintColor={colors.primary}
+                        onRefresh={async () => {
+                            setRefreshing(true);
+                            try { await load(); } finally { setRefreshing(false); }
+                        }}
+                    />
+                }
                 ListHeaderComponent={
                     <View style={{ gap: spacing.m }}>
-                        <Card>
-                            <Text style={typography.h3}>{t('reminders.newTitle')}</Text>
-                            <Text style={typography.caption}>{t('reminders.timeLabel')}</Text>
+                        <Card tone="accent">
+                            <Text style={typography.overline}>{tr ? 'YENİ' : 'NEW'}</Text>
+                            <Text style={[typography.h2, { marginTop: spacing.xxs }]}>{t('reminders.newTitle')}</Text>
+
+                            <Text style={[typography.label, { marginTop: spacing.m }]}>{t('reminders.timeLabel')}</Text>
                             <TextInput
-                                style={styles.input}
+                                style={styles.timeInput}
                                 value={time}
                                 onChangeText={setTime}
                                 placeholder="20:00"
                                 placeholderTextColor={colors.textMuted}
                                 keyboardType="numbers-and-punctuation"
+                                maxLength={5}
+                                accessibilityLabel={t('reminders.timeLabel')}
                             />
 
-                            <Text style={typography.caption}>{t('reminders.daysLabel')}</Text>
-                            <View style={styles.row}>
-                                {WEEKDAYS.map((d) => {
-                                    const selected = days.has(d.id);
-                                    return (
-                                        <Pressable
-                                            key={d.id}
-                                            onPress={() => toggleDay(d.id)}
-                                            accessibilityRole="checkbox"
-                                            accessibilityState={{ checked: selected }}
-                                            accessibilityLabel={d.label}
-                                            style={[styles.chip, selected ? styles.chipSelected : null]}
-                                        >
-                                            <Text style={[typography.caption, selected ? { color: colors.text } : null]}>{d.label}</Text>
-                                        </Pressable>
-                                    );
-                                })}
+                            <Text style={[typography.label, { marginTop: spacing.m }]}>{t('reminders.daysLabel')}</Text>
+                            <View style={styles.chipRow}>
+                                {WEEKDAYS.map((d) => (
+                                    <Chip
+                                        key={d.id}
+                                        label={tr ? d.tr : d.label}
+                                        selected={days.has(d.id)}
+                                        onPress={() => toggleDay(d.id)}
+                                        role="button"
+                                    />
+                                ))}
                             </View>
 
-                            <Text style={typography.caption}>{t('reminders.habitLabel')}</Text>
-                            <View style={[styles.row, { flexWrap: 'wrap' }]}>
-                                <Pressable
+                            <Text style={[typography.label, { marginTop: spacing.m }]}>{t('reminders.habitLabel')}</Text>
+                            <View style={styles.chipRow}>
+                                <Chip
+                                    label={t('reminders.any')}
+                                    selected={!habitId}
                                     onPress={() => setHabitId(undefined)}
-                                    style={[styles.chip, !habitId ? styles.chipSelected : null]}
-                                >
-                                    <Text style={[typography.caption, !habitId ? { color: colors.text } : null]}>{t('reminders.any')}</Text>
-                                </Pressable>
-                                {habits.map((h) => {
-                                    const selected = habitId === h.id;
-                                    return (
-                                        <Pressable
-                                            key={h.id}
-                                            onPress={() => setHabitId(h.id)}
-                                            style={[styles.chip, selected ? styles.chipSelected : null]}
-                                        >
-                                            <Text style={[typography.caption, selected ? { color: colors.text } : null]}>{h.title}</Text>
-                                        </Pressable>
-                                    );
-                                })}
+                                />
+                                {habits.map((h) => (
+                                    <Chip
+                                        key={h.id}
+                                        label={h.title}
+                                        selected={habitId === h.id}
+                                        onPress={() => setHabitId(h.id)}
+                                    />
+                                ))}
                             </View>
 
-                            <Text style={typography.caption}>{t('reminders.messageLabel')}</Text>
+                            <Text style={[typography.label, { marginTop: spacing.m }]}>{t('reminders.messageLabel')}</Text>
                             <TextInput
                                 style={styles.input}
                                 value={message}
                                 onChangeText={setMessage}
-                                placeholder="e.g. Time for your evening read."
+                                placeholder={tr ? 'örn. Akşam okuma zamanı.' : 'e.g. Time for your evening read.'}
                                 placeholderTextColor={colors.textMuted}
+                                accessibilityLabel={t('reminders.messageLabel')}
                             />
 
-                            <PrimaryButton title={t('reminders.save')} onPress={submit} loading={submitting} />
+                            <PrimaryButton
+                                title={t('reminders.save')}
+                                icon="🔔"
+                                tone="primary"
+                                size="lg"
+                                onPress={submit}
+                                loading={submitting}
+                                style={{ marginTop: spacing.m }}
+                            />
                         </Card>
 
-                        <PrimaryButton title={t('reminders.test')} variant="ghost" onPress={testPush} />
-                        <PrimaryButton
-                            title={t('reminders.active') === 'Active reminders' ? '🔔 Notification history' : '🔔 Bildirim geçmişi'}
-                            variant="ghost"
-                            onPress={() => navigation.navigate('NotificationFeed')}
-                        />
+                        <View style={styles.actionRow}>
+                            <PrimaryButton
+                                title={t('reminders.test')}
+                                icon="🧪"
+                                tone="tonal"
+                                onPress={testPush}
+                                style={{ flex: 1 }}
+                            />
+                            <PrimaryButton
+                                title={tr ? 'Geçmiş' : 'History'}
+                                icon="📜"
+                                tone="ghost"
+                                onPress={() => navigation.navigate('NotificationFeed')}
+                                style={{ flex: 1 }}
+                            />
+                        </View>
 
-                        <Text style={typography.h3}>{t('reminders.active')}</Text>
+                        <SectionHeader
+                            overline={tr ? 'AKTİF' : 'ACTIVE'}
+                            title={t('reminders.active')}
+                        />
                     </View>
                 }
-                renderItem={({ item }) => (
-                    <Card>
-                        <View style={styles.rowBetween}>
-                            <Text style={typography.bodyStrong}>
-                                {item.time} · {item.weekdays.split(',').map((d) => WEEKDAYS[Number(d) - 1].label).join(' ')}
-                            </Text>
-                            <Pressable onPress={() => remove(item.id)}>
-                                <Text style={{ color: colors.error }}>Remove</Text>
-                            </Pressable>
-                        </View>
-                        {item.message ? <Text style={typography.body}>{item.message}</Text> : null}
-                    </Card>
-                )}
-                ListEmptyComponent={<Text style={typography.body}>{t('reminders.empty')}</Text>}
+                renderItem={({ item }) => {
+                    const dayLabels = item.weekdays.split(',').map((d) => WEEKDAYS[Number(d) - 1])
+                        .map((w) => tr ? w.tr : w.label).join(' ');
+                    return (
+                        <Card>
+                            <View style={styles.rowBetween}>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={typography.h3}>{item.time}</Text>
+                                    <Text style={[typography.caption, { marginTop: spacing.xxs }]}>{dayLabels}</Text>
+                                </View>
+                                <Pressable
+                                    onPress={() => remove(item.id)}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={tr ? 'Sil' : 'Remove'}
+                                    hitSlop={8}
+                                    style={styles.removeBtn}
+                                >
+                                    <Text style={[typography.label, { color: colors.error }]}>
+                                        {tr ? 'Sil' : 'Remove'}
+                                    </Text>
+                                </Pressable>
+                            </View>
+                            {item.message ? (
+                                <Text style={[typography.body, { marginTop: spacing.s }]}>{item.message}</Text>
+                            ) : null}
+                        </Card>
+                    );
+                }}
+                ListEmptyComponent={
+                    <EmptyState
+                        icon="🔔"
+                        title={t('empty.remindersTitle')}
+                        body={t('empty.remindersBody')}
+                    />
+                }
             />
         </SafeAreaView>
     );
@@ -218,25 +269,39 @@ export default function RemindersScreen({ navigation }: any) {
 const styles = StyleSheet.create({
     safe: { flex: 1, backgroundColor: colors.background },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
-    content: { padding: spacing.l, gap: spacing.s },
+    content: { padding: spacing.l, gap: spacing.s, paddingBottom: spacing.xxl },
+
+    actionRow: { flexDirection: 'row', gap: spacing.s },
+    chipRow: { flexDirection: 'row', gap: spacing.s, flexWrap: 'wrap', marginTop: spacing.xs },
+    rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+
     input: {
-        backgroundColor: colors.surface,
+        backgroundColor: colors.surfaceAlt,
         color: colors.text,
         borderRadius: radius.m,
         padding: spacing.m,
         borderWidth: 1,
         borderColor: colors.border,
-        marginVertical: spacing.s,
+        marginTop: spacing.xs,
+        fontSize: 16,
     },
-    row: { flexDirection: 'row', gap: spacing.s, flexWrap: 'wrap', marginBottom: spacing.s },
-    rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    chip: {
-        paddingVertical: spacing.s,
-        paddingHorizontal: spacing.m,
-        borderRadius: radius.pill,
+    timeInput: {
+        backgroundColor: colors.surfaceAlt,
+        color: colors.text,
+        borderRadius: radius.m,
+        padding: spacing.m,
         borderWidth: 1,
         borderColor: colors.border,
-        backgroundColor: colors.surface,
+        marginTop: spacing.xs,
+        fontSize: 18,
+        textAlign: 'center',
+        letterSpacing: 2,
+        fontWeight: '600',
     },
-    chipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
+    removeBtn: {
+        paddingHorizontal: spacing.s,
+        paddingVertical: spacing.xs,
+        borderRadius: radius.s,
+        backgroundColor: colors.errorSoft,
+    },
 });
