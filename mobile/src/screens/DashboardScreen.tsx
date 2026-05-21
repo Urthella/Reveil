@@ -1,16 +1,13 @@
 import React, { useCallback, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Card from '../components/Card';
-import ProgressBar from '../components/ProgressBar';
 import PrimaryButton from '../components/PrimaryButton';
 import SectionHeader from '../components/SectionHeader';
 import WeeklyChart from '../components/WeeklyChart';
 import BadgeStrip from '../components/BadgeStrip';
-import ProgressRing from '../components/ProgressRing';
-import Sparkline from '../components/Sparkline';
 import BadgeUnlockToast from '../components/BadgeUnlockToast';
 import LevelUpToast from '../components/LevelUpToast';
 import StreakMilestoneToast, { StreakMilestone } from '../components/StreakMilestoneToast';
@@ -28,15 +25,6 @@ import { Badge, HabitLog, trackingService } from '../services/api';
 import { dashboardService, habitsService, DashboardResponse, HabitCategory } from '../services/api';
 import { getLocale, t } from '../services/i18n';
 import { colors, gradients, radius, spacing, typography } from '../theme';
-
-const CATEGORY_ICON: Record<HabitCategory, string> = {
-    health: '💪',
-    productivity: '🎯',
-    mindfulness: '🧘',
-    social: '🫂',
-    recovery: '🌱',
-    general: '⭐',
-};
 
 /** "Good morning / afternoon / evening" computed from the device clock.
  * Bilingual EN/TR. Kept in-file to avoid leaking a one-off into i18n. */
@@ -191,9 +179,7 @@ export default function DashboardScreen({ navigation }: any) {
             ) : unlockedBadge ? (
                 <BadgeUnlockToast badge={unlockedBadge} onDismiss={() => setUnlockedBadge(null)} />
             ) : null}
-            <FlatList
-                data={data?.habits ?? []}
-                keyExtractor={(h) => h.id}
+            <ScrollView
                 contentContainerStyle={styles.content}
                 refreshControl={
                     <RefreshControl
@@ -205,8 +191,8 @@ export default function DashboardScreen({ navigation }: any) {
                         tintColor={colors.primary}
                     />
                 }
-                ListHeaderComponent={
-                    <View style={{ gap: spacing.m }}>
+            >
+                <View style={{ gap: spacing.m }}>
                         {error ? <Text style={styles.error}>{error}</Text> : null}
                         {hasRecovery ? (
                             <PanicButton onBreathing={() => navigation.navigate('Breathing')} />
@@ -334,63 +320,15 @@ export default function DashboardScreen({ navigation }: any) {
                             />
                         </View>
 
-                        <SectionHeader overline={tr ? 'TAKİP' : 'TRACKING'} title={t('dashboard.yourHabits')} />
+                        {/* Empty-state guidance — shown only when user has no habits yet.
+                            The "Your habits" list previously rendered here is intentionally
+                            dropped: the Habits tab already owns that surface, no need to
+                            duplicate it on the home dashboard. */}
+                        {(data?.habits?.length ?? 0) === 0 ? (
+                            <StarterPack onCreated={load} navigation={navigation} />
+                        ) : null}
                     </View>
-                }
-                ItemSeparatorComponent={() => <View style={{ height: spacing.s }} />}
-                renderItem={({ item }) => {
-                    const target = item.weeklyTarget ?? 7;
-                    const expected = Math.max(1, (30 * target) / 7);
-                    const ratio = Math.min(1, (item.completedDays ?? 0) / expected);
-                    const isRecovery = (item.category as string) === 'recovery';
-                    return (
-                        <Card tone={isRecovery ? 'success' : 'default'}>
-                            <View style={[styles.habitHeader, { gap: spacing.m }]}>
-                                <ProgressRing
-                                    progress={ratio}
-                                    size={48}
-                                    label={`${item.currentStreak}d`}
-                                    accessibilityLabel={`Weekly progress ${Math.round(ratio * 100)}% — ${item.currentStreak} day streak`}
-                                />
-                                <View style={{ flex: 1 }}>
-                                    <Text style={typography.bodyStrong} numberOfLines={1}>
-                                        {(CATEGORY_ICON as Record<string, string>)[item.category ?? 'general'] ?? '⭐'}  {item.title}
-                                    </Text>
-                                    <Text style={typography.caption}>
-                                        {item.frequency}
-                                        {target !== 7 ? ` · ${target}×/wk` : ''}
-                                    </Text>
-                                </View>
-                                {item.completedToday ? (
-                                    <View style={styles.todayChip}>
-                                        <Text style={styles.todayChipText}>✓ {tr ? 'bugün' : 'today'}</Text>
-                                    </View>
-                                ) : null}
-                            </View>
-                            <Text style={[typography.caption, { marginTop: spacing.s }]}>
-                                {item.completedDays}/30 {tr ? 'gün' : 'days'} · {item.consistencyScore}% · {tr ? 'seri' : 'streak'} {item.currentStreak}d
-                            </Text>
-                            <View style={{ marginTop: spacing.xs }}>
-                                <ProgressBar value={item.consistencyScore} />
-                            </View>
-                            {item.last7?.length ? <Sparkline days={item.last7} /> : null}
-                            <PrimaryButton
-                                title={item.completedToday ? t('habit.doneToday') : t('common.open')}
-                                tone={item.completedToday ? 'success' : 'tonal'}
-                                size="md"
-                                onPress={() =>
-                                    navigation.navigate('HabitDetail', {
-                                        habitId: item.id,
-                                        title: item.title,
-                                    })
-                                }
-                                style={{ marginTop: spacing.m }}
-                            />
-                        </Card>
-                    );
-                }}
-                ListEmptyComponent={<StarterPack onCreated={load} navigation={navigation} />}
-            />
+                </ScrollView>
         </SafeAreaView>
     );
 }
@@ -581,19 +519,6 @@ const styles = StyleSheet.create({
     glassTileHint:  { ...typography.micro, color: 'rgba(255,255,255,0.78)' },
 
     actions: { flexDirection: 'row', gap: spacing.s },
-
-    habitHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    todayChip: {
-        backgroundColor: colors.successSoft,
-        paddingHorizontal: spacing.s,
-        paddingVertical: spacing.xxs,
-        borderRadius: radius.pill,
-    },
-    todayChipText: {
-        ...typography.micro,
-        color: colors.secondary,
-        fontWeight: '700',
-    },
 
     error: { ...typography.caption, color: colors.error },
     starterRow: {

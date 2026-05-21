@@ -57,7 +57,7 @@ jest.mock('@react-navigation/native', () => ({
 import DashboardScreen from './DashboardScreen';
 
 describe('DashboardScreen', () => {
-    it('renders consistency, streak, and habit cards from the dashboard service', async () => {
+    it('renders the hero metrics (consistency, streak, today) from the dashboard service', async () => {
         const navigation = { navigate: jest.fn() };
         render(
             <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 320, height: 640 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}>
@@ -65,10 +65,11 @@ describe('DashboardScreen', () => {
             </SafeAreaProvider>,
         );
 
+        // Hero — the gradient card on top. Per-habit cards are owned by the
+        // Habits tab now (see screen refactor), so we only assert the
+        // aggregate metrics the Dashboard is still responsible for.
         await waitFor(() => expect(screen.getByText('72%')).toBeTruthy());
         expect(screen.getByText('4d')).toBeTruthy(); // overall streak
         expect(screen.getAllByText('1/1').length).toBeGreaterThan(0); // today indicator (also appears in weekly chart cells)
-        expect(screen.getByText(/Morning Run/)).toBeTruthy();
-        expect(screen.getByText(/20\/30 days/)).toBeTruthy();
     });
 });
