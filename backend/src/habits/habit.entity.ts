@@ -24,6 +24,12 @@ export class Habit {
     @Column({ default: 'general' })
     category: string; // 'health' | 'productivity' | 'mindfulness' | 'social' | 'recovery' | 'general'
 
+    /** Optional accent hex color the user picked for this habit. The mobile
+     * client tints heatmap cells, progress rings, and card borders with it.
+     * NULL falls back to the global `colors.primary` brand tint. */
+    @Column({ nullable: true })
+    color: string;
+
     /** Paused habits stay in the DB but are hidden from default views and reminders. */
     @Column({ default: true })
     active: boolean;

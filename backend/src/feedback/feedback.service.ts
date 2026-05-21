@@ -6,13 +6,13 @@ import { firstValueFrom } from 'rxjs';
 import { FeedbackLog } from './feedback.entity';
 import { Habit } from '../habits/habit.entity';
 import { TrackingService } from '../tracking/tracking.service';
-import { computeStats, daysAgoIso, HabitStats } from '../common/stats.util';
+import { avgMood7dFromLogs, computeStats, daysAgoIso, HabitStats, peakStreakFromLogs } from '../common/stats.util';
 
 type Locale = 'en' | 'tr';
 
 interface AiEngineResponse {
     feedbackText: string;
-    source: 'openai' | 'rule';
+    source: 'openai' | 'groq' | 'rule';
 }
 
 @Injectable()
@@ -41,13 +41,20 @@ export class FeedbackService {
 
         let habit: Habit | null = null;
         let stats: HabitStats;
+        let scopedLogs = allLogs;
         if (habitId) {
             habit = await this.habitRepo.findOne({ where: { id: habitId, userId } });
-            const logs = allLogs.filter((l) => l.habitId === habitId);
-            stats = computeStats(logs, 30, habit?.weeklyTarget ?? 7);
+            scopedLogs = allLogs.filter((l) => l.habitId === habitId);
+            stats = computeStats(scopedLogs, 30, habit?.weeklyTarget ?? 7);
         } else {
             stats = computeStats(allLogs, 30);
         }
+
+        // Adaptive context: peak streak fuels the comeback narrative when
+        // a long run was previously held; 7-day mood average lets the engine
+        // soften an over-eager 'firm' tone when the user is low.
+        const peakStreak = peakStreakFromLogs(scopedLogs);
+        const avgMood7d = avgMood7dFromLogs(scopedLogs);
 
         const payload = {
             habitTitle: habit?.title,
@@ -57,12 +64,14 @@ export class FeedbackService {
             completedDays: stats.completedDays,
             totalDays: stats.totalDays,
             currentStreak: stats.currentStreak,
+            peakStreak,
+            avgMood7d: avgMood7d ?? undefined,
             locale,
             tone,
         };
 
         let feedbackText: string;
-        let source: 'openai' | 'rule' = 'rule';
+        let source: 'openai' | 'groq' | 'rule' = 'rule';
 
         try {
             const { data } = await firstValueFrom(
@@ -74,7 +83,7 @@ export class FeedbackService {
             source = data.source;
         } catch (err) {
             this.logger.warn(`AI engine unreachable, falling back to local rule: ${err?.message}`);
-            feedbackText = this.localFallback(stats, habit?.title, locale);
+            feedbackText = this.localFallback(stats, habit?.title, locale, habit?.category);
         }
 
         const record = this.feedbackRepo.create({
@@ -96,6 +105,61 @@ export class FeedbackService {
         });
     }
 
+    /**
+     * Proxies habit-suggestion requests to the AI engine. Falls back to a
+     * minimal generic three-pack when the engine is unreachable so the
+     * mobile client never sees a hard failure for this discovery feature.
+     */
+    async suggestHabits(goal: string, locale: Locale = 'en'): Promise<{
+        suggestions: Array<{
+            title: string;
+            frequency: 'daily' | 'weekly';
+            timeOfDay: 'morning' | 'afternoon' | 'evening' | 'anytime';
+            category: string;
+            reason: string;
+        }>;
+        source: 'openai' | 'groq' | 'rule';
+    }> {
+        try {
+            const { data } = await firstValueFrom(
+                this.http.post<{
+                    suggestions: Array<any>;
+                    source: 'openai' | 'groq' | 'rule';
+                }>(`${this.engineUrl}/suggest-habits`, { goal, locale }, { timeout: 8000 }),
+            );
+            return data;
+        } catch (err) {
+            this.logger.warn(`AI engine /suggest-habits unreachable: ${err?.message}`);
+            const tr = locale === 'tr';
+            return {
+                source: 'rule',
+                suggestions: [
+                    {
+                        title: tr ? 'Uyanır uyanmaz bir bardak su' : 'A glass of water on waking',
+                        frequency: 'daily',
+                        timeOfDay: 'morning',
+                        category: 'health',
+                        reason: tr ? 'Gece su kaybı sabah yorgunluğunu tetikler.' : 'Overnight dehydration drives morning fatigue.',
+                    },
+                    {
+                        title: tr ? 'Öğlen 60 saniye kutu nefesi' : '60-second box breath at noon',
+                        frequency: 'daily',
+                        timeOfDay: 'afternoon',
+                        category: 'mindfulness',
+                        reason: tr ? 'Kutu nefesi parasempatik sistemi devreye sokar.' : 'Box breathing engages the parasympathetic system.',
+                    },
+                    {
+                        title: tr ? 'Yarının ilk 3 işini bu akşam yaz' : "Write tomorrow's top 3 tonight",
+                        frequency: 'daily',
+                        timeOfDay: 'evening',
+                        category: 'productivity',
+                        reason: tr ? 'Önceden karar vermek karar yorgunluğunu öldürüyor.' : 'Pre-deciding kills decision fatigue.',
+                    },
+                ],
+            };
+        }
+    }
+
     async rate(userId: string, feedbackId: string, rating: -1 | 0 | 1): Promise<FeedbackLog> {
         const record = await this.feedbackRepo.findOne({ where: { id: feedbackId } });
         if (!record) throw new NotFoundException('Feedback not found');
@@ -104,7 +168,64 @@ export class FeedbackService {
         return this.feedbackRepo.save(record);
     }
 
-    private localFallback(stats: HabitStats, habitTitle?: string, locale: Locale = 'en'): string {
+    /**
+     * Last-resort feedback when the AI engine HTTP call fails. Mirrors the
+     * `_recovery_rule_based` ladder in ai_engine/feedback.py so withdrawal-aware
+     * milestone messaging works even if the Python service is down — the
+     * recovery user path must never receive shame- or consistency-% framing.
+     */
+    private localRecoveryFallback(stats: HabitStats, habitTitle?: string, locale: Locale = 'en'): string {
+        const streak = stats.currentStreak;
+        const completed = stats.completedDays;
+        if (locale === 'tr') {
+            const subject = habitTitle ? `"${habitTitle}"` : 'bu hedef';
+            if (streak >= 30) {
+                return `30 gün — ${subject} için bu artık bir kimlik değişimi. Nörokimya yeniden dengelendi. Bugünü herhangi bir gün gibi yaşa.`;
+            }
+            if (streak >= 14) {
+                return `İki hafta — ${subject} için en sert eşik geride. Beynin dopamin döngüsü yeniden ayarlanıyor. Bugün için tetikleyicilerinden uzak bir saat planla.`;
+            }
+            if (streak >= 7) {
+                return `Bir hafta — istatistiksel olarak nüksün en yoğun olduğu pencereyi geçtin. ${subject} için bugün küçük bir ödül seç: yürüyüş, telefon görüşmesi, sıcak duş.`;
+            }
+            if (streak >= 3) {
+                return `3. gün — istek krizleri şu an en yüksek. Bu normal ve geçici. ${subject} için bir krizden çıkmanın yolu nefes saymaktan geçer: 4 al, 7 tut, 8 ver.`;
+            }
+            if (streak >= 1) {
+                return `İlk 24 saat — vücudun temizleniyor. ${subject} için bugün hedef sadece *bugün*. Bir bardak su, bir derin nefes, bir destekçi mesajı yeter.`;
+            }
+            if (completed === 0) {
+                return `Başlamak — ${subject} için en zor adım bu. Nüks öğrenme, başarısızlık değildir. Saat 23:59'a kadar, sadece sonraki 1 saati hedefle. Bir destek hattı arıyorsan ekrandaki butona dokun — yargılayan kimse yok.`;
+            }
+            return `İyileşme doğrusal değildir. ${subject} için bugüne kadar ${completed} temiz gün — bu sayılar silinmedi, sende. Şimdiki hedef: önümüzdeki 2 saat.`;
+        }
+
+        const subject = habitTitle ? `"${habitTitle}"` : 'this goal';
+        if (streak >= 30) {
+            return `Day 30 — for ${subject}, this is identity, not effort. Your neurochemistry has largely rebalanced. Live today like any day.`;
+        }
+        if (streak >= 14) {
+            return `Two weeks — for ${subject}, the hardest threshold is behind you. Your brain's dopamine loop is recalibrating. Plan one trigger-free hour into today.`;
+        }
+        if (streak >= 7) {
+            return `One week — statistically you've passed the densest relapse window. For ${subject}, pick a small reward today: a walk, a call, a hot shower.`;
+        }
+        if (streak >= 3) {
+            return `Day 3 — cravings peak right now. This is normal and temporary. For ${subject}, exit a craving by counting your breath: in 4s, hold 7s, out 8s.`;
+        }
+        if (streak >= 1) {
+            return `First 24 hours — your body is clearing. For ${subject}, today's only goal is *today*. A glass of water, a deep breath, a message to someone who supports you.`;
+        }
+        if (completed === 0) {
+            return `Starting is the hardest part of ${subject}. A relapse is learning, not failure. Until 23:59 tonight, target only the next hour. If you need a crisis line, tap the button on screen — no judgment lives there.`;
+        }
+        return `Recovery is not linear. ${completed} clean days so far on ${subject} — those don't disappear. Aim: the next 2 hours. Then another 2 hours.`;
+    }
+
+    private localFallback(stats: HabitStats, habitTitle?: string, locale: Locale = 'en', habitCategory?: string): string {
+        if ((habitCategory ?? '').toLowerCase() === 'recovery') {
+            return this.localRecoveryFallback(stats, habitTitle, locale);
+        }
         if (locale === 'tr') {
             const subject = habitTitle ? `"${habitTitle}" alışkanlığın` : 'alışkanlıkların';
             if (stats.currentStreak >= 7) {

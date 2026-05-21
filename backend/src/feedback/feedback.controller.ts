@@ -6,6 +6,7 @@ import { AuthGuard } from '../auth/auth.guard';
 import { FeedbackService } from './feedback.service';
 import { GenerateFeedbackDto } from './dto/generate-feedback.dto';
 import { RateFeedbackDto } from './dto/rate-feedback.dto';
+import { SuggestHabitsDto } from './dto/suggest-habits.dto';
 import { ShareCardService } from './share-card.service';
 
 @ApiTags('ai-feedback')
@@ -49,5 +50,13 @@ export class FeedbackController {
     @Patch(':id/rating')
     rate(@Param('id') id: string, @Body() dto: RateFeedbackDto, @Request() req) {
         return this.feedbackService.rate(req.user.uid, id, dto.rating);
+    }
+
+    @Post('suggest-habits')
+    @Throttle({ ai: { limit: 10, ttl: 60_000 } })
+    suggestHabits(@Body() dto: SuggestHabitsDto, @Request() req) {
+        const headerLocale = (req.headers['accept-language'] as string | undefined)?.split(',')[0]?.toLowerCase();
+        const locale: 'en' | 'tr' = dto.locale ?? (headerLocale?.startsWith('tr') ? 'tr' : 'en');
+        return this.feedbackService.suggestHabits(dto.goal, locale);
     }
 }

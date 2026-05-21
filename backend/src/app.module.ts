@@ -47,8 +47,11 @@ function buildDbConfig(): TypeOrmModuleOptions {
   imports: [
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot([
-      // Default: 100 requests per minute per IP.
-      { name: 'default', ttl: 60_000, limit: 100 },
+      // Default: 300 requests per minute per IP — covers polling reads
+      // (dashboard, habits, history) without users hitting 429 in normal use.
+      // Heavier endpoints opt into stricter caps via @Throttle(); reads that
+      // are polled on every screen focus opt out with @SkipThrottle().
+      { name: 'default', ttl: 60_000, limit: 300 },
       // Tight cap on AI feedback to protect OpenAI quota / cost.
       { name: 'ai', ttl: 60_000, limit: 5 },
     ]),

@@ -19,6 +19,59 @@ export function daysAgoIso(days: number, ref: Date = new Date()): string {
     return isoDate(d);
 }
 
+/**
+ * Returns the longest consecutive-completion streak ever achieved across the
+ * provided logs (treating frozen days as bridge days that don't break the
+ * run). Walks all distinct completed dates rather than capping at a window,
+ * so the comeback narrative can reference the user's lifetime peak.
+ */
+export function peakStreakFromLogs(logs: HabitLog[]): number {
+    if (!logs?.length) return 0;
+    const completed = new Set(logs.filter((l) => l.completed && !l.frozen).map((l) => l.date));
+    const frozen = new Set(logs.filter((l) => l.frozen).map((l) => l.date));
+    const dates = Array.from(new Set([...completed, ...frozen])).sort();
+    let peak = 0;
+    let run = 0;
+    let prev: string | null = null;
+    for (const d of dates) {
+        if (!prev) {
+            if (completed.has(d)) run = 1;
+            else run = 0;
+            prev = d;
+            peak = Math.max(peak, run);
+            continue;
+        }
+        const prevMs = new Date(prev).getTime();
+        const dMs = new Date(d).getTime();
+        const gap = Math.round((dMs - prevMs) / ONE_DAY_MS);
+        if (gap === 1) {
+            run = completed.has(d) ? run + (completed.has(prev) || frozen.has(prev) ? 1 : 1) : (frozen.has(d) ? run : 0);
+        } else {
+            run = completed.has(d) ? 1 : 0;
+        }
+        peak = Math.max(peak, run);
+        prev = d;
+    }
+    return peak;
+}
+
+/**
+ * Returns the rolling 7-day average mood score (0..10) across the supplied
+ * logs. Excludes frozen days and entries without a numeric mood. Returns
+ * null when no mood-tagged entry exists in the window — callers can choose
+ * to omit the field rather than send a misleading 0.
+ */
+export function avgMood7dFromLogs(logs: HabitLog[], ref: Date = new Date()): number | null {
+    if (!logs?.length) return null;
+    const cutoff = daysAgoIso(7, ref);
+    const moods = logs
+        .filter((l) => !l.frozen && l.date >= cutoff && typeof l.moodScore === 'number')
+        .map((l) => l.moodScore as number);
+    if (!moods.length) return null;
+    const avg = moods.reduce((s, v) => s + v, 0) / moods.length;
+    return Math.round(avg * 10) / 10;
+}
+
 export function computeStats(logs: HabitLog[], windowDays = 30, expectedDaysPerWeek = 7): HabitStats {
     const today = new Date();
     const completedDates = new Set(

@@ -42,4 +42,9 @@ export class UpdateHabitDto {
     @IsOptional()
     @IsDateString()
     pausedUntil?: string | null;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(7)
+    color?: string | null;
 }

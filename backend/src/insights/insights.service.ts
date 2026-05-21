@@ -74,9 +74,10 @@ export class InsightsService {
         const sourceBreakdown = allFeedback.reduce(
             (acc, f) => ({
                 ...acc,
-                [f.source as 'openai' | 'rule']: (acc[f.source as 'openai' | 'rule'] ?? 0) + 1,
+                [f.source as 'openai' | 'groq' | 'rule']:
+                    (acc[f.source as 'openai' | 'groq' | 'rule'] ?? 0) + 1,
             }),
-            { openai: 0, rule: 0 } as { openai: number; rule: number },
+            { openai: 0, groq: 0, rule: 0 } as { openai: number; groq: number; rule: number },
         );
 
         const allHabits = await this.habits.find();

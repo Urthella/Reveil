@@ -32,4 +32,10 @@ export class CreateHabitDto {
     @Min(1)
     @Max(7)
     weeklyTarget?: number;
+
+    /** Optional accent color as a 7-char hex string (e.g. "#6C63FF"). */
+    @IsOptional()
+    @IsString()
+    @MaxLength(7)
+    color?: string;
 }
