@@ -29,6 +29,34 @@ api.interceptors.response.use(
     (res) => res,
     (err) => {
         const status = err?.response?.status ?? 0;
+        // Throttle hint: surface a friendly toast so the user knows what's up
+        // instead of guessing why "Generate" silently fails. The cooldown is
+        // 60s (see backend @Throttle), so the message tells them that.
+        if (status === 429) {
+            try {
+                const { showToast } = require('./toast');
+                const { getLocale } = require('./i18n');
+                const tr = getLocale() === 'tr';
+                showToast(
+                    tr
+                        ? 'Çok hızlı denedin. Yaklaşık 1 dakika sonra tekrar dene.'
+                        : 'Too many requests. Please try again in about a minute.',
+                    'warning',
+                );
+            } catch { /* ignore */ }
+        }
+        // Network / server: warn + capture
+        if (status === 0) {
+            try {
+                const { showToast } = require('./toast');
+                const { getLocale } = require('./i18n');
+                const tr = getLocale() === 'tr';
+                showToast(
+                    tr ? 'Sunucuya ulaşılamadı. İnternetini kontrol et.' : 'Could not reach the server. Check your connection.',
+                    'warning',
+                );
+            } catch { /* ignore */ }
+        }
         // Only forward server-side problems; 4xx are usually expected business errors.
         if (status >= 500 || status === 0) {
             // Lazy-import to avoid a circular dep at module load time.
@@ -63,6 +91,8 @@ export interface Habit {
     active?: boolean;
     weeklyTarget?: number;
     pausedUntil?: string | null;
+    /** Optional accent hex color (e.g. "#8B5CF6") chosen by the user. */
+    color?: string | null;
     createdAt: string;
 }
 
@@ -88,7 +118,7 @@ export interface FeedbackLog {
     id: string;
     habitId?: string;
     feedbackText: string;
-    source: 'openai' | 'rule';
+    source: 'openai' | 'groq' | 'rule';
     consistencyScore: number;
     streak: number;
     rating: -1 | 0 | 1;
@@ -197,6 +227,7 @@ export const habitsService = {
         timeOfDay?: string;
         category?: HabitCategory;
         weeklyTarget?: number;
+        color?: string;
     }): Promise<Habit> => {
         const { data } = await api.post('/habits', input);
         return data;
@@ -213,6 +244,7 @@ export const habitsService = {
             active: boolean;
             weeklyTarget: number;
             pausedUntil: string | null;
+            color: string | null;
         }>,
     ): Promise<Habit> => {
         const { data } = await api.patch(`/habits/${id}`, input);
@@ -252,6 +284,48 @@ export const trackingService = {
 export const dashboardService = {
     get: async (): Promise<DashboardResponse> => {
         const { data } = await api.get('/dashboard');
+        return data;
+    },
+};
+
+export interface ErrorLogRow {
+    id: string;
+    userId: string | null;
+    statusCode: number;
+    method: string;
+    path: string;
+    message: string;
+    stack: string | null;
+    occurredAt: string;
+}
+
+export interface PlatformInsights {
+    generatedAt: string;
+    totals: { users: number; habits: number; logs: number; feedback: number; notificationEvents: number };
+    activity: { logsLast7d: number; logsLast30d: number; activeUsersLast7d: number };
+    aiQuality: {
+        ratedFeedback: number;
+        thumbsUp: number;
+        thumbsDown: number;
+        thumbsDownRatio: number;
+        sourceBreakdown: { openai: number; rule: number };
+    };
+    notifications: { tapsLast7d: number; dismissLast7d: number; shownLast7d: number; tapThroughRate: number };
+    categoryBreakdown: Record<string, number>;
+}
+
+export const adminService = {
+    errors: async (token: string, limit = 50): Promise<ErrorLogRow[]> => {
+        const { data } = await api.get('/admin/errors', {
+            params: { limit },
+            headers: { 'X-Admin-Token': token },
+        });
+        return data;
+    },
+    insights: async (token: string): Promise<PlatformInsights> => {
+        const { data } = await api.get('/admin/insights', {
+            headers: { 'X-Admin-Token': token },
+        });
         return data;
     },
 };
@@ -314,6 +388,23 @@ export const feedbackService = {
         });
         return data as string;
     },
+    suggestHabits: async (goal: string, locale: 'en' | 'tr' = 'en'): Promise<SuggestHabitsResponse> => {
+        const { data } = await api.post('/ai/feedback/suggest-habits', { goal, locale });
+        return data;
+    },
 };
+
+export interface HabitSuggestion {
+    title: string;
+    frequency: 'daily' | 'weekly';
+    timeOfDay: 'morning' | 'afternoon' | 'evening' | 'anytime';
+    category: 'health' | 'productivity' | 'mindfulness' | 'social' | 'recovery' | 'general';
+    reason: string;
+}
+
+export interface SuggestHabitsResponse {
+    suggestions: HabitSuggestion[];
+    source: 'openai' | 'groq' | 'rule';
+}
 
 export default api;

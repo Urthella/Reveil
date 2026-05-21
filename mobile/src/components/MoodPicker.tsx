@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing, typography } from '../theme';
-import { t } from '../services/i18n';
+import { getLocale, t } from '../services/i18n';
 
 const FACES = ['😞', '🙁', '😐', '🙂', '😊', '😄', '🤩', '🌟', '🔥', '💯'];
 
@@ -19,7 +19,7 @@ export default function MoodPicker({ value, onChange }: { value?: number; onChan
                             onPress={() => onChange(score)}
                             accessibilityRole="radio"
                             accessibilityState={{ selected }}
-                            accessibilityLabel={`Mood ${score} of 10`}
+                            accessibilityLabel={getLocale() === 'tr' ? `Ruh hali ${score} / 10` : `Mood ${score} of 10`}
                             style={[styles.cell, selected ? styles.cellSelected : null]}
                         >
                             <Text style={styles.face}>{face}</Text>

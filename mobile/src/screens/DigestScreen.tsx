@@ -5,9 +5,11 @@ import { useFocusEffect } from '@react-navigation/native';
 import Card from '../components/Card';
 import ProgressBar from '../components/ProgressBar';
 import PrimaryButton from '../components/PrimaryButton';
+import SectionHeader from '../components/SectionHeader';
+import StatTile from '../components/StatTile';
 import { digestService, WeeklyDigest, HabitCategory } from '../services/api';
-import { getLocale, t } from '../services/i18n';
-import { colors, radius, spacing, typography } from '../theme';
+import { getLocale } from '../services/i18n';
+import { colors, spacing, typography } from '../theme';
 
 const ICON: Record<HabitCategory, string> = {
     health: '💪',
@@ -53,6 +55,10 @@ export default function DigestScreen({ navigation }: any) {
     }
 
     const tr = getLocale() === 'tr';
+    const consistency = digest?.overall.consistencyScore ?? 0;
+    const done = digest?.overall.completedDays ?? 0;
+    const totalD = digest?.overall.totalDays ?? 7;
+    const streak = digest?.overall.currentStreak ?? 0;
 
     return (
         <SafeAreaView style={styles.safe} edges={['bottom']}>
@@ -73,85 +79,95 @@ export default function DigestScreen({ navigation }: any) {
                 ListHeaderComponent={
                     <View style={{ gap: spacing.m }}>
                         {error ? <Text style={styles.error}>{error}</Text> : null}
-                        <Card>
-                            <Text style={typography.caption}>
-                                {tr ? 'Hafta sonu' : 'Week ending'} · {digest?.weekEndDate}
+
+                        <Card tone="accent" elevation="md">
+                            <Text style={typography.overline}>
+                                {tr ? 'HAFTA SONU' : 'WEEK ENDING'} · {digest?.weekEndDate}
                             </Text>
-                            <Text style={[typography.h2, { marginVertical: spacing.s }]}>
-                                {digest?.overall.consistencyScore ?? 0}%
-                            </Text>
-                            <ProgressBar value={digest?.overall.consistencyScore ?? 0} />
+                            <Text style={styles.bigNumber}>{consistency}%</Text>
+                            <ProgressBar value={consistency} />
                             <Text style={[typography.body, { marginTop: spacing.m, color: colors.text }]}>
                                 {digest?.summary}
                             </Text>
+
+                            <View style={styles.statRow}>
+                                <StatTile
+                                    icon="✓"
+                                    tone="success"
+                                    label={tr ? 'Gün' : 'Days'}
+                                    value={`${done}/${totalD}`}
+                                />
+                                <StatTile
+                                    icon="🔥"
+                                    tone="primary"
+                                    label={tr ? 'Seri' : 'Streak'}
+                                    value={`${streak}d`}
+                                />
+                            </View>
                         </Card>
 
-                        <View style={styles.row}>
-                            <Card style={{ flex: 1 }}>
-                                <Text style={typography.caption}>{tr ? 'Tamamlanan gün' : 'Completed'}</Text>
-                                <Text style={typography.h3}>
-                                    {digest?.overall.completedDays ?? 0}/{digest?.overall.totalDays ?? 7}
-                                </Text>
-                            </Card>
-                            <Card style={{ flex: 1 }}>
-                                <Text style={typography.caption}>{tr ? 'Seri' : 'Streak'}</Text>
-                                <Text style={typography.h3}>{digest?.overall.currentStreak ?? 0}d</Text>
-                            </Card>
-                        </View>
-
                         {digest?.topHabit ? (
-                            <Card>
-                                <Text style={typography.caption}>{tr ? 'En güçlü' : 'Strongest'}</Text>
-                                <Text style={typography.bodyStrong}>
-                                    🏆 {digest.topHabit.title} · {digest.topHabit.consistencyScore}%
+                            <Card tone="success">
+                                <Text style={typography.overline}>{tr ? 'EN GÜÇLÜ' : 'STRONGEST'}</Text>
+                                <Text style={[typography.bodyStrong, { marginTop: spacing.xxs }]}>
+                                    🏆 {digest.topHabit.title}
+                                </Text>
+                                <Text style={[typography.caption, { color: colors.secondary }]}>
+                                    {digest.topHabit.consistencyScore}% {tr ? 'tutarlılık' : 'consistency'}
                                 </Text>
                             </Card>
                         ) : null}
 
                         {digest?.needsAttention ? (
-                            <Card>
-                                <Text style={[typography.caption, { color: colors.warning }]}>
-                                    {tr ? 'Dikkat' : 'Needs attention'}
+                            <Card tone="warning">
+                                <Text style={typography.overline}>
+                                    {tr ? 'DİKKAT' : 'NEEDS ATTENTION'}
                                 </Text>
-                                <Text style={typography.bodyStrong}>
-                                    ⚠️ {digest.needsAttention.title} · {digest.needsAttention.consistencyScore}%
+                                <Text style={[typography.bodyStrong, { marginTop: spacing.xxs }]}>
+                                    ⚠ {digest.needsAttention.title}
+                                </Text>
+                                <Text style={[typography.caption, { color: colors.warning }]}>
+                                    {digest.needsAttention.consistencyScore}% {tr ? 'tutarlılık' : 'consistency'}
                                 </Text>
                             </Card>
                         ) : null}
 
-                        <Text style={[typography.h3, { marginTop: spacing.s }]}>
-                            {tr ? 'Habit bazında' : 'Per habit'}
-                        </Text>
+                        <SectionHeader
+                            overline={tr ? 'AYRINTI' : 'BREAKDOWN'}
+                            title={tr ? 'Alışkanlık başına' : 'Per habit'}
+                        />
                     </View>
                 }
                 ItemSeparatorComponent={() => <View style={{ height: spacing.s }} />}
                 renderItem={({ item }) => (
                     <Card>
                         <View style={styles.habitHeader}>
-                            <Text style={typography.bodyStrong}>
-                                {ICON[item.category] ?? '⭐'} {item.title}
+                            <Text style={typography.bodyStrong} numberOfLines={1}>
+                                {ICON[item.category] ?? '⭐'}  {item.title}
                             </Text>
-                            <Text style={typography.caption}>{item.completedDays}/7d · {item.currentStreak}d</Text>
+                            <Text style={typography.caption}>{item.completedDays}/7 · {item.currentStreak}d</Text>
                         </View>
                         <View style={{ marginTop: spacing.s }}>
                             <ProgressBar value={item.consistencyScore} />
                         </View>
-                        <Text style={[typography.caption, { marginTop: spacing.xs }]}>
+                        <Text style={[typography.label, { marginTop: spacing.xs, color: colors.primary }]}>
                             {item.consistencyScore}%
                         </Text>
                     </Card>
                 )}
                 ListEmptyComponent={
-                    <Text style={typography.body}>
+                    <Text style={[typography.body, { textAlign: 'center', color: colors.textMuted }]}>
                         {tr ? 'Bu hafta için habit yok.' : 'No habits this week.'}
                     </Text>
                 }
                 ListFooterComponent={
                     <PrimaryButton
                         title={tr ? 'AI geri bildirimi al' : 'Get AI feedback'}
-                        variant="ghost"
+                        icon="🤖"
+                        tone="tonal"
+                        size="lg"
                         onPress={() => navigation.navigate('Feedback', {})}
-                        style={{ marginTop: spacing.l }}
+                        style={{ marginTop: spacing.xl }}
                     />
                 }
             />
@@ -162,8 +178,17 @@ export default function DigestScreen({ navigation }: any) {
 const styles = StyleSheet.create({
     safe: { flex: 1, backgroundColor: colors.background },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
-    content: { padding: spacing.l, gap: spacing.s },
-    row: { flexDirection: 'row', gap: spacing.m },
-    habitHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    content: { padding: spacing.l, gap: spacing.s, paddingBottom: spacing.xxl },
+
+    bigNumber: {
+        ...typography.display,
+        marginVertical: spacing.s,
+    },
+    statRow: {
+        flexDirection: 'row',
+        gap: spacing.s,
+        marginTop: spacing.m,
+    },
+    habitHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.s },
     error: { ...typography.caption, color: colors.error },
 });

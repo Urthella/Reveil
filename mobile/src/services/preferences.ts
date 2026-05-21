@@ -6,9 +6,17 @@ const KEYS = {
     seenBadges: 'reveil:seen-badges',
     density: 'reveil:density',
     seenLevel: 'reveil:seen-level',
+    theme: 'reveil:theme',
+    tourCompleted: 'reveil:tour-completed',
+    seenStreakMilestones: 'reveil:seen-streak-milestones',
+    preferredTone: 'reveil:preferred-tone',
+    adminToken: 'reveil:admin-token',
 } as const;
 
+export type PreferredTone = 'gentle' | 'firm' | 'playful' | 'coach';
+
 export type Density = 'comfortable' | 'compact';
+export type ThemePreference = 'light' | 'dark' | 'system';
 
 export const prefs = {
     async hasOnboarded(): Promise<boolean> {
@@ -50,5 +58,46 @@ export const prefs = {
     },
     async setSeenLevel(level: number): Promise<void> {
         await AsyncStorage.setItem(KEYS.seenLevel, String(Math.max(1, Math.floor(level))));
+    },
+    async getTheme(): Promise<ThemePreference> {
+        const raw = await AsyncStorage.getItem(KEYS.theme);
+        return raw === 'light' || raw === 'dark' ? raw : 'system';
+    },
+    async setTheme(pref: ThemePreference): Promise<void> {
+        await AsyncStorage.setItem(KEYS.theme, pref);
+    },
+    async hasCompletedTour(): Promise<boolean> {
+        return (await AsyncStorage.getItem(KEYS.tourCompleted)) === 'true';
+    },
+    async setTourCompleted(value: boolean): Promise<void> {
+        await AsyncStorage.setItem(KEYS.tourCompleted, value ? 'true' : 'false');
+    },
+    async getSeenStreakMilestones(): Promise<Record<string, number[]>> {
+        const raw = await AsyncStorage.getItem(KEYS.seenStreakMilestones);
+        if (!raw) return {};
+        try {
+            const parsed = JSON.parse(raw);
+            return typeof parsed === 'object' && parsed !== null ? parsed : {};
+        } catch {
+            return {};
+        }
+    },
+    async setSeenStreakMilestones(map: Record<string, number[]>): Promise<void> {
+        await AsyncStorage.setItem(KEYS.seenStreakMilestones, JSON.stringify(map));
+    },
+    async getPreferredTone(): Promise<PreferredTone | null> {
+        const raw = await AsyncStorage.getItem(KEYS.preferredTone);
+        if (raw === 'gentle' || raw === 'firm' || raw === 'playful' || raw === 'coach') return raw;
+        return null;
+    },
+    async setPreferredTone(tone: PreferredTone): Promise<void> {
+        await AsyncStorage.setItem(KEYS.preferredTone, tone);
+    },
+    async getAdminToken(): Promise<string | null> {
+        return AsyncStorage.getItem(KEYS.adminToken);
+    },
+    async setAdminToken(token: string): Promise<void> {
+        if (!token) await AsyncStorage.removeItem(KEYS.adminToken);
+        else await AsyncStorage.setItem(KEYS.adminToken, token);
     },
 };

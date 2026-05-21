@@ -13,6 +13,12 @@
         "EXPO_PUBLIC_API_URL": "http://192.168.0.8:3000/api"
       }
     },
+    "preview-tunnel": {
+      "extends": "preview",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://REPLACE-WITH-NGROK-URL.ngrok.app/api"
+      }
+    },
     "production": {
       "android": {
         "buildType": "app-bundle"

@@ -37,7 +37,8 @@
           "color": "#6C63FF"
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-font"
     ]
   }
 }

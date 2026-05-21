@@ -3,14 +3,21 @@ import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } f
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import Card from '../components/Card';
+import EmptyState from '../components/EmptyState';
 import { notificationFeedService, NotificationFeedItem } from '../services/notifications';
 import { getLocale } from '../services/i18n';
-import { colors, spacing, typography } from '../theme';
+import { colors, radius, spacing, typography } from '../theme';
 
 const KIND_ICON: Record<NotificationFeedItem['kind'], string> = {
     reminder: '⏰',
     digest: '📅',
     test: '🧪',
+};
+
+const KIND_TONE: Record<NotificationFeedItem['kind'], string> = {
+    reminder: 'primarySoft',
+    digest: 'successSoft',
+    test: 'warningSoft',
 };
 
 export default function NotificationFeedScreen() {
@@ -62,24 +69,39 @@ export default function NotificationFeedScreen() {
                         tintColor={colors.primary}
                     />
                 }
-                renderItem={({ item }) => (
-                    <Card>
-                        <View style={styles.row}>
-                            <Text style={styles.icon}>{KIND_ICON[item.kind] ?? '🔔'}</Text>
-                            <View style={{ flex: 1 }}>
-                                <Text style={typography.bodyStrong}>{item.title}</Text>
-                                <Text style={[typography.body, { marginTop: spacing.xs }]}>{item.body}</Text>
-                                <Text style={[typography.caption, { marginTop: spacing.xs }]}>
-                                    {new Date(item.sentAt).toLocaleString()} · {item.kind}
-                                </Text>
+                renderItem={({ item }) => {
+                    const iconBg = (colors as any)[KIND_TONE[item.kind]] ?? colors.surfaceAlt;
+                    return (
+                        <Card>
+                            <View style={styles.row}>
+                                <View style={[styles.iconWrap, { backgroundColor: iconBg }]}>
+                                    <Text style={styles.icon}>{KIND_ICON[item.kind] ?? '🔔'}</Text>
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={typography.bodyStrong}>{item.title}</Text>
+                                    <Text style={[typography.body, { marginTop: spacing.xxs }]}>{item.body}</Text>
+                                    <View style={styles.metaRow}>
+                                        <Text style={typography.micro}>
+                                            {new Date(item.sentAt).toLocaleString()}
+                                        </Text>
+                                        <View style={styles.dot} />
+                                        <Text style={[typography.micro, { color: colors.primary }]}>
+                                            {item.kind.toUpperCase()}
+                                        </Text>
+                                    </View>
+                                </View>
                             </View>
-                        </View>
-                    </Card>
-                )}
+                        </Card>
+                    );
+                }}
                 ListEmptyComponent={
-                    <Text style={typography.body}>
-                        {tr ? 'Henüz bildirim yok.' : 'No notifications yet.'}
-                    </Text>
+                    <EmptyState
+                        icon="🔔"
+                        title={tr ? 'Henüz bildirim yok' : 'No notifications yet'}
+                        body={tr
+                            ? 'Hatırlatmalar ve haftalık özet burada görünecek.'
+                            : 'Reminders and weekly digests will appear here.'}
+                    />
                 }
             />
         </SafeAreaView>
@@ -89,7 +111,27 @@ export default function NotificationFeedScreen() {
 const styles = StyleSheet.create({
     safe: { flex: 1, backgroundColor: colors.background },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
-    content: { padding: spacing.l, gap: spacing.s },
+    content: { padding: spacing.l, gap: spacing.s, paddingBottom: spacing.xxl },
     row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.m },
-    icon: { fontSize: 24 },
+    iconWrap: {
+        width: 44,
+        height: 44,
+        borderRadius: radius.pill,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    icon: { fontSize: 22 },
+    metaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.xs,
+        marginTop: spacing.xs,
+    },
+    dot: {
+        width: 3,
+        height: 3,
+        borderRadius: 999,
+        backgroundColor: colors.textMuted,
+        opacity: 0.6,
+    },
 });

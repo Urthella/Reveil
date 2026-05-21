@@ -96,7 +96,7 @@ export function setupNotificationDeepLinking(): () => void {
             const habit = await habitsService.get(data.habitId);
             navigationRef.navigate('HabitDetail', { habitId: habit.id, title: habit.title });
         } catch {
-            navigationRef.navigate('Dashboard');
+            navigationRef.navigate('Main');
         }
     });
     return () => {

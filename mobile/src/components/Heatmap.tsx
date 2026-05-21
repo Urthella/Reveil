@@ -7,6 +7,8 @@ import { colors, radius, spacing, typography } from '../theme';
 interface Props {
     logs: HabitLog[];
     days?: number; // default 91 (13 weeks)
+    /** Optional accent color for completed cells. Defaults to brand primary. */
+    accent?: string;
 }
 
 const DEFAULT_DAYS = 91;
@@ -18,16 +20,17 @@ function isoDaysAgo(n: number): string {
     return localDaysAgoIso(n);
 }
 
-function cellColor(state: 'completed' | 'frozen' | 'skipped' | 'empty'): string {
+function cellColor(state: 'completed' | 'frozen' | 'skipped' | 'empty', accent: string): string {
     switch (state) {
-        case 'completed': return colors.primary;
+        case 'completed': return accent;
         case 'frozen': return colors.secondary;
         case 'skipped': return colors.error;
         default: return colors.surfaceAlt;
     }
 }
 
-export default function Heatmap({ logs, days = DEFAULT_DAYS }: Props) {
+export default function Heatmap({ logs, days = DEFAULT_DAYS, accent }: Props) {
+    const completedColor = accent || colors.primary;
     const cols = Math.ceil(days / 7);
     const completed = new Set(logs.filter((l) => l.completed && !l.frozen).map((l) => l.date));
     const frozen = new Set(logs.filter((l) => l.frozen).map((l) => l.date));
@@ -69,7 +72,7 @@ export default function Heatmap({ logs, days = DEFAULT_DAYS }: Props) {
                                 key={c.date}
                                 style={[
                                     styles.cell,
-                                    { backgroundColor: cellColor(c.state) },
+                                    { backgroundColor: cellColor(c.state, completedColor) },
                                 ]}
                             />
                         ))}
@@ -82,7 +85,7 @@ export default function Heatmap({ logs, days = DEFAULT_DAYS }: Props) {
                 ))}
             </View>
             <View style={styles.legend}>
-                <Legend color={colors.primary} label={tr ? 'Tamam' : 'Done'} />
+                <Legend color={completedColor} label={tr ? 'Tamam' : 'Done'} />
                 <Legend color={colors.secondary} label={tr ? 'Donduruldu' : 'Frozen'} />
                 <Legend color={colors.error} label={tr ? 'Atlandı' : 'Skipped'} />
                 <Legend color={colors.surfaceAlt} label={tr ? 'Yok' : 'None'} />
