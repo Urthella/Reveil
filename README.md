@@ -28,7 +28,7 @@ See [`docs/architecture.md`](docs/architecture.md) for view-by-view diagrams, [`
 
 - **Habits** with categories, weekly targets (1–7×/week), pause-until auto-resume, freeze days that protect streaks, sort, search, **8 quick-start templates including 4 psychoactive-cessation templates (smoking, alcohol, social media, caffeine)**, and **per-habit accent color** (8 presets, NULL → brand fallback).
 - **Tracking** with mood (1–10) and notes; idempotent same-day upsert.
-- **AI feedback** with locale (TR/EN), category-aware hints, and tone selector (`coach / gentle / firm / playful`). OpenAI when `OPENAI_API_KEY` is set, deterministic rule-based fallback otherwise. **Recovery-category habits get a withdrawal-aware milestone narrative** (day 1 acute → day 3 craving peak → day 7 high-relapse window → day 14 dopamine recalibration → day 30 identity). All output passes a safety filter that blocks substance-encouraging phrases (`just one drink`, `bir kadeh zarar vermez`, etc.).
+- **AI feedback** with locale (TR/EN), category-aware hints, and tone selector (`coach / gentle / firm / playful`). Provider chain Claude (`ANTHROPIC_API_KEY`) → OpenAI (`OPENAI_API_KEY`) → Groq (`GROQ_API_KEY`) → deterministic rule-based fallback. Override order via `LLM_PROVIDER_ORDER`. **Recovery-category habits get a withdrawal-aware milestone narrative** (day 1 acute → day 3 craving peak → day 7 high-relapse window → day 14 dopamine recalibration → day 30 identity). All output passes a safety filter that blocks substance-encouraging phrases (`just one drink`, `bir kadeh zarar vermez`, etc.).
 - **Recovery support** — every habit in the `recovery` category surfaces a one-tap crisis card linking to YEDAM 115, SABİM 184, 112, 988, Samaritans 116 123, plus a built-in **4-7-8 breathing exercise** screen (clinically validated, 76 s for 4 cycles) reachable from the crisis Alert before any phone call.
 - **Dashboard** with consistency, streak, longest streak, weekly bar chart, GitHub-style 90-day heatmap (tinted to each habit's accent color), per-category rollup, badge strip with celebration toast, weekly insight card, mini per-habit sparklines, XP/level bar, **streak milestone toasts at 7 / 14 / 30 days** (recovery-aware text variants), and a **Mood × Consistency Pearson correlation** insight aggregated across all habits.
 - **Reminders** (cron-driven push) with quiet hours and per-user opt-out for the weekly digest.
@@ -91,8 +91,11 @@ AI engine ([`.env.example`](ai_engine/.env.example)):
 
 | Variable | Purpose |
 | --- | --- |
-| `OPENAI_API_KEY` | Enables OpenAI path; absent → deterministic rule-based fallback |
-| `OPENAI_MODEL` | Model name (default `gpt-4o-mini`) |
+| `AI_PROVIDER` | Force a single provider: `claude`, `openai`, or `rule`. Empty → auto (Claude → OpenAI → Rule) |
+| `ANTHROPIC_API_KEY` | Enables Claude path |
+| `ANTHROPIC_MODEL` | Claude model name (default `claude-haiku-4-5`) |
+| `OPENAI_API_KEY` | Enables OpenAI path |
+| `OPENAI_MODEL` | OpenAI model name (default `gpt-4o-mini`) |
 
 Mobile (`EXPO_PUBLIC_*` env so the values reach JS at runtime):
 

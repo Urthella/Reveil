@@ -1,13 +1,22 @@
 """LLM provider adapters for the Reveil AI engine.
 
-Each provider exposes the same OpenAI-compatible Chat Completions surface
-(Groq's LPU API and OpenAI's API share the same wire format, so the same
-SDK works with a different `base_url`). The engine tries providers in
-the order configured via `LLM_PROVIDER_ORDER` (default: "openai,groq")
-and falls back to the deterministic rule-based generator when every
+Three live providers + a deterministic fallback:
+- Claude (Anthropic SDK)
+- OpenAI (Chat Completions)
+- Groq (OpenAI-compatible Chat Completions)
+- Rule (deterministic, in feedback.py — used when every provider misses)
+
+OpenAI and Groq share the same wire format (Groq's LPU API is OpenAI-
+compatible), so the same SDK works with a different base_url. Claude
+uses its own Messages API via the `anthropic` package.
+
+The engine tries providers in the order configured via LLM_PROVIDER_ORDER
+(default: "claude,openai,groq") and falls back to rule-based when every
 provider either lacks an API key or returns an error.
 
 Environment variables:
+- ANTHROPIC_API_KEY     — Claude key
+- ANTHROPIC_MODEL       — defaults to "claude-haiku-4-5"
 - OPENAI_API_KEY        — OpenAI key
 - OPENAI_MODEL          — defaults to "gpt-4o-mini"
 - GROQ_API_KEY          — Groq key (free tier at console.groq.com)
@@ -17,7 +26,8 @@ Environment variables:
                           Override to "llama-3.3-70b-versatile" for harder
                           tasks like the habit-suggester / intent parsing.
 - GROQ_BASE_URL         — defaults to "https://api.groq.com/openai/v1"
-- LLM_PROVIDER_ORDER    — comma-separated, e.g. "groq,openai" to prefer Groq
+- LLM_PROVIDER_ORDER    — comma-separated, e.g. "groq,claude,openai" to
+                          prefer Groq's free tier first.
 """
 from __future__ import annotations
 
@@ -28,7 +38,7 @@ from typing import List, Literal, Optional
 
 logger = logging.getLogger("reveil.ai.providers")
 
-ProviderName = Literal["openai", "groq"]
+ProviderName = Literal["claude", "openai", "groq"]
 
 
 @dataclass
@@ -41,6 +51,15 @@ class ProviderConfig:
     @property
     def configured(self) -> bool:
         return bool(self.api_key)
+
+
+def _claude_config() -> ProviderConfig:
+    return ProviderConfig(
+        name="claude",
+        api_key=os.getenv("ANTHROPIC_API_KEY"),
+        base_url=None,  # Anthropic SDK manages its own host
+        model=os.getenv("ANTHROPIC_MODEL", "claude-haiku-4-5"),
+    )
 
 
 def _openai_config() -> ProviderConfig:
@@ -61,23 +80,30 @@ def _groq_config() -> ProviderConfig:
     )
 
 
+_ALL_NAMES: tuple[ProviderName, ...] = ("claude", "openai", "groq")
+
+
 def _provider_order() -> List[ProviderName]:
-    raw = os.getenv("LLM_PROVIDER_ORDER", "openai,groq")
+    raw = os.getenv("LLM_PROVIDER_ORDER", "claude,openai,groq")
     parts = [p.strip().lower() for p in raw.split(",") if p.strip()]
     seen: set[str] = set()
     out: List[ProviderName] = []
     for p in parts:
-        if p in ("openai", "groq") and p not in seen:
+        if p in _ALL_NAMES and p not in seen:
             seen.add(p)
             out.append(p)  # type: ignore[arg-type]
     if not out:
-        out = ["openai", "groq"]
+        out = list(_ALL_NAMES)
     return out
 
 
 def configured_providers() -> List[ProviderConfig]:
     """Returns provider configs in priority order, omitting unconfigured ones."""
-    by_name = {"openai": _openai_config(), "groq": _groq_config()}
+    by_name = {
+        "claude": _claude_config(),
+        "openai": _openai_config(),
+        "groq": _groq_config(),
+    }
     return [by_name[name] for name in _provider_order() if by_name[name].configured]
 
 
@@ -86,25 +112,60 @@ def provider_status() -> dict:
     order = _provider_order()
     return {
         "order": order,
+        "claude": _claude_config().configured,
         "openai": _openai_config().configured,
         "groq": _groq_config().configured,
         "active": [p.name for p in configured_providers()],
     }
 
 
-async def chat_complete(
+async def _chat_complete_claude(
     cfg: ProviderConfig,
     system: str,
     user: str,
     *,
-    temperature: float = 0.7,
-    max_tokens: int = 180,
-    response_format_json: bool = False,
+    temperature: float,
+    max_tokens: int,
 ) -> Optional[str]:
-    """Run a single Chat Completion against the given provider. Returns the
-    text response or None on any failure — never raises. Lazy-imports the
-    OpenAI SDK so the rule-based path keeps working when the package is
-    unavailable in the runtime environment."""
+    """Claude uses its own Messages API. Pull text blocks out of the
+    structured response. The anthropic package is lazy-imported so the
+    rule-based path keeps working when the SDK isn't installed."""
+    try:
+        from anthropic import AsyncAnthropic
+    except ImportError:
+        logger.info("anthropic package not installed; skipping Claude provider")
+        return None
+
+    try:
+        client = AsyncAnthropic(api_key=cfg.api_key)
+        response = await client.messages.create(
+            model=cfg.model,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            system=system,
+            messages=[{"role": "user", "content": user}],
+        )
+        for block in response.content:
+            if getattr(block, "type", None) == "text":
+                text = (block.text or "").strip()
+                if text:
+                    return text
+        return None
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Provider claude call failed: %s", exc)
+        return None
+
+
+async def _chat_complete_openai_compat(
+    cfg: ProviderConfig,
+    system: str,
+    user: str,
+    *,
+    temperature: float,
+    max_tokens: int,
+    response_format_json: bool,
+) -> Optional[str]:
+    """OpenAI + Groq path. Same SDK, different base_url."""
     try:
         from openai import AsyncOpenAI
     except ImportError:
@@ -117,19 +178,15 @@ async def chat_complete(
 
     try:
         client = AsyncOpenAI(**client_kwargs)
-        messages = [
-            {"role": "system", "content": system},
-            {"role": "user", "content": user},
-        ]
         request_kwargs = dict(
             model=cfg.model,
-            messages=messages,
+            messages=[
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
             temperature=temperature,
             max_tokens=max_tokens,
         )
-        # Both OpenAI and Groq support response_format={"type": "json_object"}
-        # for the suggester. Tolerate model rejection silently — we'll parse
-        # the raw response anyway.
         if response_format_json:
             request_kwargs["response_format"] = {"type": "json_object"}
 
@@ -139,3 +196,30 @@ async def chat_complete(
     except Exception as exc:  # noqa: BLE001
         logger.warning("Provider %s call failed: %s", cfg.name, exc)
         return None
+
+
+async def chat_complete(
+    cfg: ProviderConfig,
+    system: str,
+    user: str,
+    *,
+    temperature: float = 0.7,
+    max_tokens: int = 180,
+    response_format_json: bool = False,
+) -> Optional[str]:
+    """Run a single Chat Completion against the given provider. Returns the
+    text response or None on any failure — never raises. Dispatches to the
+    Anthropic SDK for Claude or the OpenAI-compatible SDK for OpenAI/Groq."""
+    if cfg.name == "claude":
+        # Claude doesn't support OpenAI's response_format={"type":"json_object"};
+        # the suggester accepts plain-text JSON via the tolerant parser, so we
+        # ignore response_format_json here.
+        return await _chat_complete_claude(
+            cfg, system, user, temperature=temperature, max_tokens=max_tokens
+        )
+    return await _chat_complete_openai_compat(
+        cfg, system, user,
+        temperature=temperature,
+        max_tokens=max_tokens,
+        response_format_json=response_format_json,
+    )

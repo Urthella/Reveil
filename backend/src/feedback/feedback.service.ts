@@ -9,10 +9,11 @@ import { TrackingService } from '../tracking/tracking.service';
 import { avgMood7dFromLogs, computeStats, daysAgoIso, HabitStats, peakStreakFromLogs } from '../common/stats.util';
 
 type Locale = 'en' | 'tr';
+type FeedbackSource = 'claude' | 'openai' | 'groq' | 'rule';
 
 interface AiEngineResponse {
     feedbackText: string;
-    source: 'openai' | 'groq' | 'rule';
+    source: FeedbackSource;
 }
 
 @Injectable()
@@ -71,7 +72,7 @@ export class FeedbackService {
         };
 
         let feedbackText: string;
-        let source: 'openai' | 'groq' | 'rule' = 'rule';
+        let source: FeedbackSource = 'rule';
 
         try {
             const { data } = await firstValueFrom(
