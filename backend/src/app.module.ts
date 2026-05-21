@@ -47,13 +47,18 @@ function buildDbConfig(): TypeOrmModuleOptions {
   imports: [
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot([
-      // Default: 300 requests per minute per IP — covers polling reads
-      // (dashboard, habits, history) without users hitting 429 in normal use.
-      // Heavier endpoints opt into stricter caps via @Throttle(); reads that
-      // are polled on every screen focus opt out with @SkipThrottle().
+      // Single 300/min bucket. AI endpoints opt into tighter caps via
+      // @Throttle({ default: { limit: N, ttl: 60_000 } }) — this REPLACES
+      // the limit for that route only, leaving everything else at 300.
+      //
+      // History: we used to declare a second named bucket ('ai' at 5/min)
+      // here, but nestjs/throttler v5+ applies EVERY named bucket to EVERY
+      // request unless explicitly skipped. That made every Mark Done /
+      // Refresh / focus tick the ai counter, so after a few AI Generate
+      // clicks the whole app would 429 on totally unrelated calls.
+      // One bucket + per-route overrides gives the same protection without
+      // the cross-talk.
       { name: 'default', ttl: 60_000, limit: 300 },
-      // Tight cap on AI feedback to protect OpenAI quota / cost.
-      { name: 'ai', ttl: 60_000, limit: 5 },
     ]),
     TypeOrmModule.forRoot(buildDbConfig()),
     AuthModule,
