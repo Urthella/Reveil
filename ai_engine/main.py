@@ -3,10 +3,12 @@ adaptive motivational feedback.
 
 Provider chain (first one that returns text wins):
   1. Claude   (ANTHROPIC_API_KEY set)
-  2. OpenAI   (OPENAI_API_KEY set)
-  3. Rule     (deterministic, always available)
+  2. Groq     (GROQ_API_KEY set) — free tier, OpenAI-compatible API,
+              uses Llama 3.3 70B by default.
+  3. OpenAI   (OPENAI_API_KEY set)
+  4. Rule     (deterministic, always available)
 
-Override via AI_PROVIDER=claude|openai|rule.
+Override via AI_PROVIDER=claude|groq|openai|rule.
 """
 from __future__ import annotations
 
@@ -26,7 +28,7 @@ load_dotenv()
 logger = logging.getLogger("reveil.ai")
 logging.basicConfig(level=logging.INFO)
 
-Source = Literal["claude", "openai", "rule"]
+Source = Literal["claude", "groq", "openai", "rule"]
 
 app = FastAPI(title="Reveil AI Engine", version="1.1.0")
 
@@ -49,6 +51,19 @@ class FeedbackRequest(BaseModel):
     currentStreak: int = Field(ge=0)
     locale: Literal["en", "tr"] = "en"
     tone: Literal["gentle", "firm", "playful", "coach"] = "coach"
+    # Optional HealthKit-sourced fitness context (iOS native only). Older
+    # clients / Expo / no-HealthKit users omit these — build_prompt handles
+    # the absence by skipping the fitness phrase entirely.
+    stepsToday: Optional[int] = Field(default=None, ge=0)
+    activeEnergyKcal: Optional[int] = Field(default=None, ge=0)
+    exerciseMinutesToday: Optional[int] = Field(default=None, ge=0)
+    workoutsThisWeek: Optional[int] = Field(default=None, ge=0)
+
+    # Backend forwards a handful of richer-context fields (mood, day pattern,
+    # notes, triggers, today snapshot, habitDone/Polarity). They're consumed
+    # by build_prompt via dict access — model_extra captures them without
+    # forcing us to declare every field here.
+    model_config = {"extra": "allow"}
 
 
 class FeedbackResponse(BaseModel):
@@ -107,13 +122,44 @@ async def _generate_openai(system: str, user: str) -> Optional[str]:
     return text or None
 
 
+async def _generate_groq(system: str, user: str) -> Optional[str]:
+    """Groq is OpenAI-API-compatible — we reuse the OpenAI SDK with a
+    different base URL and key. Free tier is generous (14.4k requests/day)
+    and Llama 3.3 70B usually answers in under a second."""
+    try:
+        from openai import AsyncOpenAI
+    except ImportError:
+        logger.info("openai package not installed; skipping Groq provider")
+        return None
+
+    client = AsyncOpenAI(
+        api_key=os.getenv("GROQ_API_KEY"),
+        base_url="https://api.groq.com/openai/v1",
+    )
+    model = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+    response = await client.chat.completions.create(
+        model=model,
+        messages=[
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ],
+        temperature=0.7,
+        max_tokens=180,
+    )
+    text = (response.choices[0].message.content or "").strip()
+    return text or None
+
+
 def _select_chain() -> List[Provider]:
     explicit = (os.getenv("AI_PROVIDER") or "").lower().strip()
     has_claude = bool(os.getenv("ANTHROPIC_API_KEY"))
+    has_groq   = bool(os.getenv("GROQ_API_KEY"))
     has_openai = bool(os.getenv("OPENAI_API_KEY"))
 
     if explicit == "claude":
         return [Provider("claude", _generate_claude)] if has_claude else []
+    if explicit == "groq":
+        return [Provider("groq", _generate_groq)] if has_groq else []
     if explicit == "openai":
         return [Provider("openai", _generate_openai)] if has_openai else []
     if explicit == "rule":
@@ -122,6 +168,8 @@ def _select_chain() -> List[Provider]:
     chain: List[Provider] = []
     if has_claude:
         chain.append(Provider("claude", _generate_claude))
+    if has_groq:
+        chain.append(Provider("groq", _generate_groq))
     if has_openai:
         chain.append(Provider("openai", _generate_openai))
     return chain

@@ -89,7 +89,10 @@ describe('Reveil API (e2e)', () => {
             .send({ habitId })
             .expect(201);
         expect(res.body.feedbackText.length).toBeGreaterThan(10);
-        expect(['rule', 'openai']).toContain(res.body.source);
+        // Provider chain expanded to include Claude + Groq after this test
+        // was written — accept any source that the chain can legitimately
+        // return so a passing AI provider doesn't fail the suite.
+        expect(['rule', 'openai', 'groq', 'claude']).toContain(res.body.source);
     });
 
     it('blocks unauthenticated requests when token is missing AND no header uid', async () => {

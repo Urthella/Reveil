@@ -37,7 +37,12 @@ export class FeedbackController {
         const headerLocale = (req.headers['accept-language'] as string | undefined)?.split(',')[0]?.toLowerCase();
         const locale: 'en' | 'tr' =
             dto.locale ?? (headerLocale?.startsWith('tr') ? 'tr' : 'en');
-        return this.feedbackService.generate(req.user.uid, dto.habitId, locale, dto.tone);
+        return this.feedbackService.generate(req.user.uid, dto.habitId, locale, dto.tone, {
+            stepsToday: dto.stepsToday,
+            activeEnergyKcal: dto.activeEnergyKcal,
+            exerciseMinutesToday: dto.exerciseMinutesToday,
+            workoutsThisWeek: dto.workoutsThisWeek,
+        });
     }
 
     @Get()

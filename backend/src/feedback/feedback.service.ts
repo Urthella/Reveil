@@ -6,7 +6,14 @@ import { firstValueFrom } from 'rxjs';
 import { FeedbackLog } from './feedback.entity';
 import { Habit } from '../habits/habit.entity';
 import { TrackingService } from '../tracking/tracking.service';
-import { computeStats, daysAgoIso, HabitStats } from '../common/stats.util';
+import {
+    computeStats,
+    computeMoodInsights,
+    computeDayOfWeekStrength,
+    computeRecentSignals,
+    daysAgoIso,
+    HabitStats,
+} from '../common/stats.util';
 
 type Locale = 'en' | 'tr';
 type FeedbackSource = 'claude' | 'openai' | 'rule';
@@ -36,18 +43,77 @@ export class FeedbackService {
         habitId?: string,
         locale: Locale = 'en',
         tone: 'gentle' | 'firm' | 'playful' | 'coach' = 'coach',
+        fitness?: {
+            stepsToday?: number;
+            activeEnergyKcal?: number;
+            exerciseMinutesToday?: number;
+            workoutsThisWeek?: number;
+        },
     ): Promise<FeedbackLog> {
         const since = daysAgoIso(30);
         const allLogs = await this.trackingService.getRecentLogs(userId, since);
 
         let habit: Habit | null = null;
         let stats: HabitStats;
+        let scopedLogs = allLogs;
         if (habitId) {
             habit = await this.habitRepo.findOne({ where: { id: habitId, userId } });
-            const logs = allLogs.filter((l) => l.habitId === habitId);
-            stats = computeStats(logs, 30, habit?.weeklyTarget ?? 7);
+            scopedLogs = allLogs.filter((l) => l.habitId === habitId);
+            stats = computeStats(scopedLogs, 30, habit?.weeklyTarget ?? 7);
         } else {
-            stats = computeStats(allLogs, 30);
+            // Overall stats: averaging per-habit consistency keeps the score
+            // honest. `computeStats(allLogs, …)` would collapse every habit
+            // log onto a single date set and inflate the score (see
+            // dashboard.service for the same fix).
+            const userHabits = await this.habitRepo.find({ where: { userId, active: true } });
+            const perHabitStats = userHabits.map((h) =>
+                computeStats(allLogs.filter((l) => l.habitId === h.id), 30, h.weeklyTarget ?? 7),
+            );
+            const baseStats = computeStats(allLogs, 30);
+            const avgConsistency = perHabitStats.length === 0
+                ? 0
+                : Math.round(
+                    perHabitStats.reduce((s, x) => s + x.consistencyScore, 0) / perHabitStats.length,
+                );
+            stats = { ...baseStats, consistencyScore: avgConsistency };
+        }
+
+        // Richer context for the AI engine. We pass these through whether or
+        // not Claude/OpenAI are reachable — the engine handles missing fields
+        // gracefully, and our local fallback just ignores them.
+        const mood = computeMoodInsights(scopedLogs);
+        const dayPattern = computeDayOfWeekStrength(scopedLogs, 30);
+        const signals = computeRecentSignals(scopedLogs);
+
+        // Today's snapshot — only computed for overall feedback (no habitId).
+        // Lets the AI say "you did A and B, still need C and D" instead of
+        // generic "keep at it". For per-habit feedback we send `habitDone`
+        // so the prompt can frame "you haven't checked in yet today" etc.
+        const today = new Date().toISOString().slice(0, 10);
+        const todaysCompletedHabitIds = new Set(
+            allLogs.filter((l) => l.date === today && l.completed && !l.frozen)
+                   .map((l) => l.habitId),
+        );
+
+        let todayDoneTitles: string[] = [];
+        let todayPendingTitles: string[] = [];
+        let habitDone: boolean | undefined = undefined;
+        let habitPolarity: 'benevolent' | 'harmful' | undefined = undefined;
+
+        if (habitId && habit) {
+            habitDone = todaysCompletedHabitIds.has(habit.id);
+            habitPolarity = habit.category === 'recovery' ? 'harmful' : 'benevolent';
+        } else {
+            const allUserHabits = await this.habitRepo.find({
+                where: { userId, active: true },
+            });
+            for (const h of allUserHabits) {
+                if (todaysCompletedHabitIds.has(h.id)) {
+                    todayDoneTitles.push(h.title);
+                } else {
+                    todayPendingTitles.push(h.title);
+                }
+            }
         }
 
         const payload = {
@@ -60,6 +126,25 @@ export class FeedbackService {
             currentStreak: stats.currentStreak,
             locale,
             tone,
+            // Richer mood / pattern context (added previously):
+            moodAverage7d: mood.average7d,
+            moodTrend: mood.trend,
+            moodSampleSize: mood.sampleSize,
+            weakestDayIndex: dayPattern.weakestDayIndex,
+            strongestDayIndex: dayPattern.strongestDayIndex,
+            recentNotes: signals.notes,
+            recentTriggers: signals.triggers,
+            // Today snapshot:
+            todayDoneTitles,         // empty when habit-scoped
+            todayPendingTitles,      // empty when habit-scoped
+            habitDone,               // undefined when overall
+            habitPolarity,           // undefined when overall
+            // HealthKit-sourced fitness snapshot (forwarded straight to the
+            // AI engine — only set when iOS shared HealthStore had values).
+            stepsToday:           fitness?.stepsToday,
+            activeEnergyKcal:     fitness?.activeEnergyKcal,
+            exerciseMinutesToday: fitness?.exerciseMinutesToday,
+            workoutsThisWeek:     fitness?.workoutsThisWeek,
         };
 
         let feedbackText: string;
