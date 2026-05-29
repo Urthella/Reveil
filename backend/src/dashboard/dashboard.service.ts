@@ -99,6 +99,19 @@ export class DashboardService {
         const overallStats = computeStats(allLogs, 30);
         const completedToday = habitsWithProgress.filter((h) => h.completedToday).length;
 
+        // `computeStats(allLogs, …)` collapses logs to unique dates, so it can't
+        // distinguish "1 of 5 habits done" from "5 of 5 done" on the same day —
+        // the overall score barely moves when the user marks a habit complete.
+        // Average the per-habit scores instead so the dashboard reflects real
+        // progress and reacts immediately to each completion.
+        const overallConsistency =
+            habitsWithProgress.length === 0
+                ? 0
+                : Math.round(
+                    habitsWithProgress.reduce((sum, h) => sum + h.consistencyScore, 0) /
+                    habitsWithProgress.length,
+                );
+
         const weeklySummary = this.buildWeeklySummary(allLogs, habits.length);
 
         // Longest streak across any habit (motivational anchor for badges).
@@ -112,7 +125,7 @@ export class DashboardService {
 
         return {
             habits: habitsWithProgress,
-            consistencyScore: overallStats.consistencyScore,
+            consistencyScore: overallConsistency,
             currentStreak: overallStats.currentStreak,
             longestStreak,
             completedToday,

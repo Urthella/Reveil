@@ -16,8 +16,26 @@ export class HabitsService {
     ) { }
 
     async create(createHabitDto: CreateHabitDto, userId: string): Promise<Habit> {
+        // Idempotent on title — a rapid double-tap in the iOS Suggestions /
+        // Templates buttons used to slip a second POST through before the
+        // first response landed, producing 2-4 copies of the same habit.
+        // Comparing case-insensitively + trimmed catches the common case
+        // ("Daily Reading" vs "  daily reading "). Same category is required
+        // so a Recovery "Reading" and a General "Reading" can coexist.
+        const normalizedTitle = (createHabitDto.title ?? '').trim();
+        if (normalizedTitle) {
+            const existing = await this.habitsRepository
+                .createQueryBuilder('h')
+                .where('h.userId = :userId', { userId })
+                .andWhere('LOWER(TRIM(h.title)) = :title', { title: normalizedTitle.toLowerCase() })
+                .andWhere('h.category = :category', { category: createHabitDto.category ?? 'general' })
+                .getOne();
+            if (existing) return existing;
+        }
+
         const habit = this.habitsRepository.create({
             ...createHabitDto,
+            title: normalizedTitle || createHabitDto.title,
             userId,
         });
         return this.habitsRepository.save(habit);

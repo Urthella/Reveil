@@ -44,7 +44,7 @@ export class DigestService {
             .andWhere('log.date >= :sinceWeek', { sinceWeek })
             .getMany();
 
-        const overallStats = computeStats(recent, 7);
+        const baseOverall = computeStats(recent, 7);
         const perHabit = habits.map((h) => {
             const habitLogs = recent.filter((l) => l.habitId === h.id);
             const stats = computeStats(habitLogs, 7);
@@ -57,6 +57,12 @@ export class DigestService {
                 currentStreak: stats.currentStreak,
             };
         });
+        // See dashboard.service / feedback.service — overall consistency must
+        // average per-habit scores, otherwise the digest reports inflated %.
+        const avgConsistency = perHabit.length === 0
+            ? 0
+            : Math.round(perHabit.reduce((s, h) => s + h.consistencyScore, 0) / perHabit.length);
+        const overallStats = { ...baseOverall, consistencyScore: avgConsistency };
 
         const ranked = [...perHabit].sort((a, b) => b.consistencyScore - a.consistencyScore);
         const topHabit = ranked[0]
