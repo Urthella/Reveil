@@ -14,6 +14,7 @@ import { HealthModule } from './health/health.module';
 import { InsightsModule } from './insights/insights.module';
 import { DigestModule } from './digest/digest.module';
 import { AuditModule } from './audit/audit.module';
+import { DemoModule } from './demo/demo.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
@@ -47,10 +48,14 @@ function buildDbConfig(): TypeOrmModuleOptions {
   imports: [
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot([
-      // Default: 100 requests per minute per IP.
-      { name: 'default', ttl: 60_000, limit: 100 },
-      // Tight cap on AI feedback to protect OpenAI quota / cost.
-      { name: 'ai', ttl: 60_000, limit: 5 },
+      // Demo-day generous limits. NestJS throttler applies EVERY named
+      // throttler to EVERY route unless overridden — so a tight 'ai' cap
+      // here would trip on plain dashboard/history GETs once the user
+      // browses fast. The AI endpoint's own @Throttle decorator clamps
+      // it back down to a safe value for Claude/Groq quota protection
+      // (see feedback.controller.ts).
+      { name: 'default', ttl: 60_000, limit: 5000 },
+      { name: 'ai', ttl: 60_000, limit: 5000 },
     ]),
     TypeOrmModule.forRoot(buildDbConfig()),
     AuthModule,
@@ -64,6 +69,7 @@ function buildDbConfig(): TypeOrmModuleOptions {
     InsightsModule,
     DigestModule,
     AuditModule,
+    DemoModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
