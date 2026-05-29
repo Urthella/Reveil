@@ -6,6 +6,7 @@
 
 # Claude Code (local, personal overrides)
 .claude/settings.local.json
+.claude/skills/
 
 # Node
 node_modules
