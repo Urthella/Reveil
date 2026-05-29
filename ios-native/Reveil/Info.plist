@@ -2,10 +2,29 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key></key>
+	<string></string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Reveil connects to your local Reveil backend during development.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Reveil reads steps, sleep, weight and height from Apple Health to personalize your hydration target and surface activity stats on the Dashboard.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Reveil does not write to Apple Health — this entry is included only because iOS requires it when HealthKit is linked.</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Lora-Medium.ttf</string>
+		<string>Lora-Bold.ttf</string>
+		<string>Raleway-Regular.ttf</string>
+		<string>Raleway-Medium.ttf</string>
+		<string>Raleway-SemiBold.ttf</string>
+		<string>Raleway-Bold.ttf</string>
+	</array>
 </dict>
 </plist>

@@ -5,7 +5,14 @@ import Foundation
 final class APIClient {
     static let shared = APIClient()
 
+    // Simulator reaches the Mac's localhost directly; a real iPhone needs the
+    // Mac's LAN IP. Update the LAN IP if your network changes
+    // (find with: `ifconfig | grep "inet "`).
+    #if targetEnvironment(simulator)
     var baseURL = URL(string: "http://localhost:3000/api")!
+    #else
+    var baseURL = URL(string: "http://192.168.0.10:3000/api")!
+    #endif
     var authToken: String?
     var userId: String?
 

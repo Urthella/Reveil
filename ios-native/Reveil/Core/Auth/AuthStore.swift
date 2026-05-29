@@ -33,11 +33,39 @@ final class AuthStore {
         client.authToken = "mock-token"
         client.userId = trimmed
         UserDefaults.standard.set(trimmed, forKey: storageKey)
+
+        // Demo-only: clear today's logs + the local hydration counter so the
+        // jury always starts from a pristine "0/12 today" Home screen, no
+        // matter what the previous tester left behind on this device.
+        if trimmed == "demo-user" {
+            await resetTodayForDemo()
+        }
+
         state = .signedIn(userId: trimmed)
     }
 
+    private func resetTodayForDemo() async {
+        struct ResetResponse: Decodable {
+            let deleted: Int
+            let date: String
+        }
+        // Best-effort: a backend hiccup shouldn't block sign-in.
+        let _: ResetResponse? = try? await client.post("demo/reset-today", body: EmptyBody())
+        HydrateProgressStore.shared.reset()
+        // Clear the streak-milestone seen-history too — the jury should
+        // see the 7-day toast even on the third run-through of the demo.
+        StreakMilestoneStore.shared.resetSeenForDemo()
+    }
+
+    private struct EmptyBody: Encodable {}
+
     func signOut() {
         UserDefaults.standard.removeObject(forKey: storageKey)
+        // Replay the full intro on the next sign-in (graduation-demo flow —
+        // jury reviewers want to see the onboarding pager + tour every time
+        // they bounce out and back in, not just once per device install).
+        UserDefaults.standard.removeObject(forKey: "reveil:onboarded")
+        UserDefaults.standard.removeObject(forKey: "reveil:tour-completed")
         client.authToken = nil
         client.userId = nil
         state = .signedOut

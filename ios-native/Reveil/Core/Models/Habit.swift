@@ -23,12 +23,12 @@ enum HabitCategory: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .general:      return "General"
-        case .health:       return "Health"
-        case .productivity: return "Productivity"
-        case .mindfulness:  return "Mindfulness"
-        case .social:       return "Social"
-        case .recovery:     return "Recovery"
+        case .general:      return L.t("General",      tr: "Genel")
+        case .health:       return L.t("Health",       tr: "Sağlık")
+        case .productivity: return L.t("Productivity", tr: "Üretkenlik")
+        case .mindfulness:  return L.t("Mindfulness",  tr: "Farkındalık")
+        case .social:       return L.t("Social",       tr: "Sosyal")
+        case .recovery:     return L.t("Recovery",     tr: "İyileşme")
         }
     }
 
@@ -47,6 +47,37 @@ enum HabitCategory: String, CaseIterable, Identifiable {
 enum HabitFrequency: String, CaseIterable, Identifiable {
     case daily, weekly
     var id: String { rawValue }
+}
+
+// MARK: - Polarity (do this / avoid this)
+
+/// Mental model the Home view uses to label habits:
+///  • `.benevolent` — do this every day (read, walk, meditate)
+///  • `.harmful`    — avoid this every day (alcohol, smoking, doomscrolling)
+///
+/// Derived purely from `category` — `recovery` is harmful, everything else
+/// is benevolent. No backend model change required.
+enum HabitPolarity {
+    case benevolent
+    case harmful
+}
+
+extension HabitCategory {
+    var polarity: HabitPolarity {
+        self == .recovery ? .harmful : .benevolent
+    }
+}
+
+extension Habit {
+    var polarity: HabitPolarity {
+        HabitCategory(rawValue: category)?.polarity ?? .benevolent
+    }
+}
+
+extension HabitWithProgress {
+    var polarity: HabitPolarity {
+        HabitCategory(rawValue: category)?.polarity ?? .benevolent
+    }
 }
 
 enum HabitTimeOfDay: String, CaseIterable, Identifiable {
