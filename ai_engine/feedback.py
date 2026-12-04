@@ -3,6 +3,7 @@ Reveil AI engine. Kept dependency-free so it can be unit-tested without
 the FastAPI runtime."""
 from __future__ import annotations
 
+import unicodedata
 from typing import Dict, Tuple
 
 # Words that strongly suggest harmful encouragement of relapse or self-harm.
@@ -56,10 +57,19 @@ _FALLBACK_SAFE = {
 }
 
 
+def _fold(text: str) -> str:
+    """Lower-case, then fold ı/İ/ö/ü/ş/ç/ğ to ASCII so "HAYATINA", "İçmeye" and
+    "icmeye" all match. Same folding as the backend's crisis check."""
+    text = text.replace("İ", "i").lower().replace("ı", "i")
+    return "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
+
+
+_FOLDED_TERMS = tuple(_fold(term) for term in _BLOCKED_TERMS)
+
+
 def is_unsafe(text: str) -> bool:
-    # "İ".lower() is "i" + a combining dot, which would let "İçmeye devam" slip past "içmeye devam".
-    lowered = text.replace("İ", "i").lower()
-    return any(term in lowered for term in _BLOCKED_TERMS)
+    folded = _fold(text)
+    return any(term in folded for term in _FOLDED_TERMS)
 
 
 def safety_filter(text: str, locale: str = "en") -> str:

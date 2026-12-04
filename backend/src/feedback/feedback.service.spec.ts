@@ -10,7 +10,9 @@ function makeService() {
 describe('FeedbackService.suggestHabits', () => {
     it.each([
         'ölmek istiyorum',
+        'bazen ölmek isterim',
         'OLMEK ISTIYORUM', // typed on an English keyboard, caps lock on
+        "I don't want to live anymore",
         'İntihar etmeyi düşünüyorum',
         'I want to kill myself',
     ])('keeps "%s" away from the AI engine and flags a crisis', async (goal) => {

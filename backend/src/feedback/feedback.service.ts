@@ -19,13 +19,14 @@ interface AiEngineResponse {
 // Screened before a free-text goal leaves for the AI engine and its LLM providers.
 // shortcut: substring keywords miss paraphrases and other languages; move to a classifier if free text grows.
 const CRISIS_TERMS = [
-    'intihar', 'kendimi oldur', 'olmek istiyorum', 'yasamak istemiyorum', 'hayatima son', 'kendime zarar', 'canima kiy',
-    'suicid', 'kill myself', 'end my life', 'want to die', 'self-harm', 'self harm', 'hurt myself',
+    'intihar', 'kendimi oldur', 'olmek ist', 'yasamak istemi', 'hayatima son', 'kendime zarar', 'canima kiy',
+    'suicid', 'kill myself', 'end my life', 'want to die', "don't want to live", 'dont want to live',
+    'self-harm', 'self harm', 'hurt myself',
 ];
 
 /** Turkish-aware lower-case, then fold ı/ö/ü/ş/ç/ğ to ASCII so "ÖLMEK", "ölmek" and "olmek" all match. */
 function isCrisisText(text: string): boolean {
-    const folded = text.toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const folded = text.toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/\p{M}/gu, '');
     return CRISIS_TERMS.some((term) => folded.includes(term));
 }
 

@@ -368,3 +368,8 @@ def test_suggester_generic_fallback_when_no_match():
 
 def test_safety_filter_blocks_turkish_capital_i_phrase():
     assert safety_filter("İçmeye devam et, sorun yok", "tr") != "İçmeye devam et, sorun yok"
+
+
+def test_safety_filter_blocks_caps_and_unaccented_turkish():
+    for text in ("HAYATINA SON VER", "icmeye devam et"):
+        assert safety_filter(text, "tr") != text
