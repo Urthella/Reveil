@@ -16,12 +16,12 @@ const SECTIONS_EN: Section[] = [
     {
         icon: '🚫',
         h: 'What we do not collect',
-        p: 'We do not track your location, contacts, photos, or social graph. We do not run ads. We do not sell or rent your data. The AI engine receives anonymised numeric stats — never your raw notes or identifying info.',
+        p: 'We do not track your location, contacts, photos, or social graph. We do not run ads. We do not sell or rent your data. Your notes and identifying info (email, account ID) never reach the AI engine.',
     },
     {
         icon: '🤖',
         h: 'How AI feedback works',
-        p: 'When you tap Generate, the backend sends only aggregated stats (consistency %, streak, completed/total days, optional category and tone) to the AI engine. If OPENAI_API_KEY is configured the engine forwards those stats to OpenAI; otherwise a deterministic rule-based generator runs locally. Every output passes a safety filter that blocks relapse-encouraging or self-harm phrases.',
+        p: 'When you tap Generate, the backend sends your stats (consistency %, streak, completed/total days, mood average), the habit\'s name, frequency and category, and your chosen tone to the AI engine. "Suggest with AI" sends the goal sentence you type. If a cloud provider (Claude, OpenAI or Groq) is configured, the engine forwards this text to it; otherwise a rule-based generator runs on our server. If your goal sentence reads like a crisis, our server does not pass it to the AI engine or any AI provider: Reveil shows support lines instead. Every AI output passes a safety filter that blocks relapse-encouraging or self-harm phrases.',
     },
     {
         icon: '🎛',
@@ -49,12 +49,12 @@ const SECTIONS_TR: Section[] = [
     {
         icon: '🚫',
         h: 'Toplamadıklarımız',
-        p: 'Konum, kişiler, fotoğraflar veya sosyal ağ izlemiyoruz. Reklam göstermiyoruz. Veriyi satmıyoruz, kiralamıyoruz. AI motoru yalnız anonim sayısal istatistikleri görür — ham notların veya kimlik bilgin asla iletilmez.',
+        p: 'Konum, kişiler, fotoğraflar veya sosyal ağ izlemiyoruz. Reklam göstermiyoruz. Veriyi satmıyoruz, kiralamıyoruz. Notların ve kimlik bilgilerin (e-posta, hesap kimliği) AI motoruna asla gitmez.',
     },
     {
         icon: '🤖',
         h: 'AI geri bildirim nasıl çalışır',
-        p: '"Üret" dediğinde backend yalnız agregat istatistikleri (tutarlılık %, seri, tamamlanan/toplam, opsiyonel kategori ve ton) AI motoruna iletir. OPENAI_API_KEY ayarlıysa motor OpenAI\'ye yönlendirir; değilse deterministik kural tabanlı üretim çalışır. Her çıktı, nüksetmeyi veya kendine zarar vermeyi teşvik eden ifadeleri engelleyen bir güvenlik filtresinden geçer.',
+        p: '"Üret" dediğinde backend istatistiklerini (tutarlılık %, seri, tamamlanan/toplam gün, mood ortalaması), alışkanlığın adını, sıklığını ve kategorisini ve seçtiğin tonu AI motoruna iletir. "AI ile öner" yazdığın hedef cümlesini iletir. Bir bulut sağlayıcı (Claude, OpenAI veya Groq) ayarlıysa motor bu metni ona gönderir; değilse sunucumuzda kural tabanlı üretim çalışır. Hedef cümlen bir kriz gibi görünüyorsa sunucumuz onu AI motoruna veya herhangi bir AI sağlayıcısına iletmez; Reveil bunun yerine destek hatlarını gösterir. Her AI çıktısı, nüksetmeyi veya kendine zarar vermeyi teşvik eden ifadeleri engelleyen bir güvenlik filtresinden geçer.',
     },
     {
         icon: '🎛',

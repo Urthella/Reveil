@@ -23,7 +23,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from feedback import build_prompt, rule_based_feedback, safety_filter
+from feedback import build_prompt, is_unsafe, rule_based_feedback, safety_filter
 from providers import chat_complete, configured_providers, provider_status
 from suggester import llm_suggest, rule_based_suggest
 
@@ -108,7 +108,9 @@ async def suggest_habits(req: SuggestRequest) -> SuggestResponse:
     result = await llm_suggest(req.goal, req.locale)
     if result:
         items, provider_name = result
-        return SuggestResponse(suggestions=items, source=provider_name)  # type: ignore[arg-type]
+        # LLM text reaches the user as habit cards, so it gets the same screen as /feedback text.
+        if not any(is_unsafe(f"{it['title']} {it['reason']}") for it in items):
+            return SuggestResponse(suggestions=items, source=provider_name)  # type: ignore[arg-type]
     return SuggestResponse(
         suggestions=rule_based_suggest(req.goal, req.locale),
         source="rule",

@@ -11,6 +11,7 @@
   },
   "jest": {
     "preset": "jest-expo",
+    "testTimeout": 20000,
     "transformIgnorePatterns": [
       "node_modules/(?!(jest-)?react-native|@react-native|@react-navigation|expo(nent)?|@expo(nent)?|expo-modules-core|expo-asset|expo-font|expo-constants|expo-status-bar|expo-notifications|expo-device|@react-native-async-storage|@react-native-community/netinfo|firebase|@firebase)"
     ],

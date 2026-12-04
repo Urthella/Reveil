@@ -16,6 +16,20 @@ interface AiEngineResponse {
     source: FeedbackSource;
 }
 
+// Screened before a free-text goal leaves for the AI engine and its LLM providers.
+// shortcut: substring keywords miss paraphrases and other languages; move to a classifier if free text grows.
+const CRISIS_TERMS = [
+    'intihar', 'kendimi oldur', 'olmek ist', 'yasamak istemi', 'hayatima son', 'kendime zarar', 'canima kiy',
+    'suicid', 'kill myself', 'end my life', 'want to die', "don't want to live", 'dont want to live',
+    'self-harm', 'self harm', 'hurt myself',
+];
+
+/** Turkish-aware lower-case, then fold ı/ö/ü/ş/ç/ğ to ASCII so "ÖLMEK", "ölmek" and "olmek" all match. */
+function isCrisisText(text: string): boolean {
+    const folded = text.toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/\p{M}/gu, '');
+    return CRISIS_TERMS.some((term) => folded.includes(term));
+}
+
 @Injectable()
 export class FeedbackService {
     private readonly logger = new Logger(FeedbackService.name);
@@ -120,7 +134,10 @@ export class FeedbackService {
             reason: string;
         }>;
         source: 'openai' | 'groq' | 'rule';
+        /** True when the goal reads as a crisis: nothing was sent out, the client shows support lines. */
+        crisis?: boolean;
     }> {
+        if (isCrisisText(goal)) return { suggestions: [], source: 'rule', crisis: true };
         try {
             const { data } = await firstValueFrom(
                 this.http.post<{
