@@ -195,7 +195,7 @@ export default function DashboardScreen({ navigation }: any) {
                 <View style={{ gap: spacing.m }}>
                         {error ? <Text style={styles.error}>{error}</Text> : null}
                         {hasRecovery ? (
-                            <PanicButton onBreathing={() => navigation.navigate('Breathing')} />
+                            <PanicButton onOpen={() => navigation.navigate('Crisis')} />
                         ) : null}
 
                         {/* Hero — sunrise gradient with greeting, headline metric, three-stat glass row.

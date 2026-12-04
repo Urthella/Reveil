@@ -405,6 +405,8 @@ export interface HabitSuggestion {
 export interface SuggestHabitsResponse {
     suggestions: HabitSuggestion[];
     source: 'openai' | 'groq' | 'rule';
+    /** The goal read as a crisis: it was not sent to any AI provider. */
+    crisis?: boolean;
 }
 
 export default api;

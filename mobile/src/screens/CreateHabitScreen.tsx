@@ -193,6 +193,11 @@ export default function CreateHabitScreen({ navigation, route }: any) {
         setAiSource(null);
         try {
             const res = await feedbackService.suggestHabits(trimmed, getLocale());
+            if (res.crisis) {
+                setAiOpen(false);
+                navigation.navigate('Crisis');
+                return;
+            }
             setAiSuggestions(res.suggestions);
             setAiSource(res.source);
         } catch (err: any) {

@@ -364,3 +364,7 @@ def test_suggester_generic_fallback_when_no_match():
     assert len(out) == 3
     # Generic pack returns category="general" for all 3.
     assert all(s["category"] == "general" for s in out)
+
+
+def test_safety_filter_blocks_turkish_capital_i_phrase():
+    assert safety_filter("İçmeye devam et, sorun yok", "tr") != "İçmeye devam et, sorun yok"

@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import Card from '../components/Card';
@@ -102,50 +102,9 @@ export default function HabitDetailScreen({ route, navigation }: any) {
         }
     };
 
-    const callNumber = async (raw: string) => {
-        const cleaned = raw.replace(/[^0-9+]/g, '');
-        const url = `tel:${cleaned}`;
-        try {
-            const supported = await Linking.canOpenURL(url);
-            if (supported) {
-                await Linking.openURL(url);
-            } else {
-                Alert.alert(
-                    tr ? 'Bu cihazda arama desteklenmiyor' : 'Calling not supported on this device',
-                    cleaned,
-                );
-            }
-        } catch {
-            Alert.alert(tr ? 'Hata' : 'Error', cleaned);
-        }
-    };
-
     const openCrisisHelp = () => {
         hapticTap();
-        const lines: { labelKey: string; number: string }[] = [
-            { labelKey: 'recovery.crisisYedam', number: '115' },
-            { labelKey: 'recovery.crisisSabim', number: '184' },
-            { labelKey: 'recovery.crisisEmergency', number: '112' },
-            { labelKey: 'recovery.crisisIntl988', number: '988' },
-            { labelKey: 'recovery.crisisSamaritans', number: '116123' },
-        ];
-        const buttons: { text: string; onPress: () => void }[] = [
-            {
-                text: tr ? '🧘 Sakinleş (nefes)' : '🧘 Slow down (breathing)',
-                onPress: () => { navigation.navigate('Breathing'); },
-            },
-            ...lines.map((ln) => ({
-                text: t(ln.labelKey),
-                onPress: () => { void callNumber(ln.number); },
-            })),
-        ];
-        buttons.push({ text: t('recovery.crisisClose'), onPress: () => undefined });
-        Alert.alert(
-            t('recovery.crisisTitle'),
-            `${t('recovery.crisisBody')}\n\n⚠️ ${t('recovery.crisisDisclaimer')}`,
-            buttons,
-            { cancelable: true },
-        );
+        navigation.navigate('Crisis');
     };
 
     const togglePause = async () => {

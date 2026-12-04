@@ -56,13 +56,15 @@ _FALLBACK_SAFE = {
 }
 
 
+def is_unsafe(text: str) -> bool:
+    # "İ".lower() is "i" + a combining dot, which would let "İçmeye devam" slip past "içmeye devam".
+    lowered = text.replace("İ", "i").lower()
+    return any(term in lowered for term in _BLOCKED_TERMS)
+
+
 def safety_filter(text: str, locale: str = "en") -> str:
-    if not text or not text.strip():
+    if not text or not text.strip() or is_unsafe(text):
         return _FALLBACK_SAFE.get(locale, _FALLBACK_SAFE["en"])
-    lowered = text.lower()
-    for term in _BLOCKED_TERMS:
-        if term in lowered:
-            return _FALLBACK_SAFE.get(locale, _FALLBACK_SAFE["en"])
     return text.strip()
 
 

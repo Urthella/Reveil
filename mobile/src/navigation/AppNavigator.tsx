@@ -16,6 +16,7 @@ import DigestScreen from '../screens/DigestScreen';
 import NotificationFeedScreen from '../screens/NotificationFeedScreen';
 import PrivacyScreen from '../screens/PrivacyScreen';
 import BreathingScreen from '../screens/BreathingScreen';
+import CrisisScreen from '../screens/CrisisScreen';
 import AdminScreen from '../screens/AdminScreen';
 import { getLocale } from '../services/i18n';
 import { hapticTap } from '../services/haptics';
@@ -46,6 +47,7 @@ export type RootStackParamList = {
     NotificationFeed: undefined;
     Privacy: undefined;
     Breathing: undefined;
+    Crisis: undefined;
     Admin: undefined;
     // Aliases preserved so any deep-link or in-app navigation still resolves
     // — Dashboard/Habits buttons just bounce to the tab.
@@ -278,6 +280,7 @@ export default function AppNavigator({ initialRoute }: Props) {
                 <Stack.Screen name="NotificationFeed" component={NotificationFeedScreen} options={{ title: 'Notifications' }} />
                 <Stack.Screen name="Privacy" component={PrivacyScreen} options={{ title: 'Privacy' }} />
                 <Stack.Screen name="Breathing" component={BreathingScreen} options={{ title: '' }} />
+                <Stack.Screen name="Crisis" component={CrisisScreen} options={{ title: '' }} />
                 <Stack.Screen name="Admin" component={AdminScreen} options={{ title: 'Admin' }} />
                 {/* Legacy alias screens — preserved so any in-app navigate('Dashboard')
                     or navigate('Habits') call still resolves. They simply push the
