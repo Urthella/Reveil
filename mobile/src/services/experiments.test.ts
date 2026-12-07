@@ -19,6 +19,12 @@ describe('experiments storage', () => {
         expect(await experiments.list('ada@x.com')).toEqual([open]);
     });
 
+    it('treats a corrupt stored value as an empty list instead of throwing', async () => {
+        await AsyncStorage.setItem('reveil:experiments:ada@x.com', '{not json');
+
+        expect(await experiments.list('ada@x.com')).toEqual([]);
+    });
+
     it('updates an experiment saved again with the same id', async () => {
         await experiments.save('ada@x.com', open);
         const closed = { ...open, outcome: 'Nobody laughed', beliefAfter: 50, closedAt: '2026-12-04T09:00:00.000Z' };

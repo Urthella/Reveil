@@ -1,5 +1,4 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getLocale } from './i18n';
 
 /** A behavioural experiment. Lives only on this device; never sent to the server or any AI. */
 export interface Experiment {
@@ -15,16 +14,19 @@ export interface Experiment {
     closedAt?: string;
 }
 
-/** Turkish writes the percent sign first: %80. */
-export const pct = (n: number) => (getLocale() === 'tr' ? `%${n}` : `${n}%`);
-
 const listKey = (uid: string) => `reveil:experiments:${uid}`;
 const adultKey = (uid: string) => `reveil:experiments-adult:${uid}`;
 
 export const experiments = {
     async list(uid: string): Promise<Experiment[]> {
         const raw = await AsyncStorage.getItem(listKey(uid));
-        return raw ? JSON.parse(raw) : [];
+        if (!raw) return [];
+        try {
+            const parsed = JSON.parse(raw);
+            return Array.isArray(parsed) ? parsed : [];
+        } catch {
+            return [];
+        }
     },
     async save(uid: string, experiment: Experiment): Promise<void> {
         const others = (await experiments.list(uid)).filter((e) => e.id !== experiment.id);

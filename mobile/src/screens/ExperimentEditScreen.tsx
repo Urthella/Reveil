@@ -5,8 +5,9 @@ import Chip from '../components/Chip';
 import PrimaryButton from '../components/PrimaryButton';
 import { useAuth } from '../services/auth';
 import { isCrisisText } from '../services/crisis';
-import { Experiment, experiments, pct } from '../services/experiments';
-import { t } from '../services/i18n';
+import { Experiment, experiments } from '../services/experiments';
+import { pct, t } from '../services/i18n';
+import { showToast } from '../services/toast';
 import { colors, radius, spacing, typography } from '../theme';
 
 const STEPS = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
@@ -71,25 +72,26 @@ export default function ExperimentEditScreen({ navigation, route }: any) {
         if (!id && !retestOf) return;
         experiments.list(uid).then((all) => {
             const found = all.find((e) => e.id === (id ?? retestOf));
-            if (found && id) {
+            if (!found) return navigation.goBack(); // deleted elsewhere: don't open a blank form that would save a new one
+            if (id) {
                 setExisting(found);
                 setBelief(found.belief);
                 setBeliefBefore(found.beliefBefore);
                 setPrediction(found.prediction);
                 setPlan(found.plan);
-            } else if (found) {
+            } else {
                 // Re-test: same belief, starting from where the last experiment left it.
                 setBelief(found.belief);
                 setBeliefBefore(found.beliefAfter ?? found.beliefBefore);
             }
             setLoading(false);
         });
-    }, [uid, id, retestOf]);
+    }, [uid, id, retestOf, navigation]);
 
     const canStart = !!belief.trim() && beliefBefore !== undefined && !!prediction.trim() && !!plan.trim();
     const canFinish = canStart && !!outcome.trim() && beliefAfter !== undefined;
 
-    const before = () => ({
+    const plannedFields = () => ({
         belief: belief.trim(),
         beliefBefore: beliefBefore!,
         prediction: prediction.trim(),
@@ -97,10 +99,15 @@ export default function ExperimentEditScreen({ navigation, route }: any) {
     });
 
     /** Save never blocks; a crisis-sounding text gets the support lines offered on the way out. */
-    const persist = async (experiment: Experiment) => {
+    const saveAndLeave = async (experiment: Experiment) => {
         if (saving.current) return; // a fast double tap would otherwise store two new experiments
         saving.current = true;
-        await experiments.save(uid, experiment);
+        try {
+            await experiments.save(uid, experiment);
+        } catch {
+            saving.current = false;
+            return showToast(t('experiments.saveFailed'), 'warning');
+        }
         const text = [experiment.belief, experiment.prediction, experiment.plan, experiment.outcome, experiment.learned].join(' ');
         if (!isCrisisText(text)) return navigation.goBack();
         Alert.alert(
@@ -116,18 +123,18 @@ export default function ExperimentEditScreen({ navigation, route }: any) {
 
     const start = async () => {
         if (!canStart) return;
-        await persist({
+        await saveAndLeave({
             id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-            ...before(),
+            ...plannedFields(),
             createdAt: new Date().toISOString(),
         });
     };
 
     const finish = async () => {
         if (!existing || !canFinish) return;
-        await persist({
+        await saveAndLeave({
             ...existing,
-            ...before(),
+            ...plannedFields(),
             outcome: outcome.trim(),
             ...(learned.trim() ? { learned: learned.trim() } : {}),
             beliefAfter: beliefAfter!,
@@ -137,7 +144,7 @@ export default function ExperimentEditScreen({ navigation, route }: any) {
 
     const saveChanges = async () => {
         if (!existing || !canStart) return;
-        await persist({ ...existing, ...before() });
+        await saveAndLeave({ ...existing, ...plannedFields() });
     };
 
     const confirmDelete = () => {

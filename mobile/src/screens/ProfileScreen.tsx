@@ -115,7 +115,7 @@ export default function ProfileScreen({ navigation }: any) {
     const onDelete = () => {
         Alert.alert(
             t('profile.deleteAccount'),
-            'Permanently removes your habits, logs, AI feedback, reminders, and account from the server, and the experiments stored on this phone. This cannot be undone.',
+            t('profile.deleteBody'),
             [
                 { text: t('common.cancel'), style: 'cancel' },
                 {
@@ -138,7 +138,8 @@ export default function ProfileScreen({ navigation }: any) {
     const onExport = async () => {
         try {
             const { data, serverIncluded } = await experiments.withExport(user?.uid ?? '', authService.exportData);
-            if (!serverIncluded) showToast(t('experiments.exportNoServer'), 'warning');
+            // Told after the share sheet closes, so the notice isn't hidden behind it.
+            const noteMissingServerData = () => { if (!serverIncluded) showToast(t('experiments.exportNoServer'), 'warning'); };
             const json = JSON.stringify(data, null, 2);
 
             // Lazy-import the Expo modules so this screen still renders in test
@@ -161,9 +162,10 @@ export default function ProfileScreen({ navigation }: any) {
                     mimeType: 'application/json',
                     dialogTitle: 'Export your Reveil data',
                 });
-                return;
+                return noteMissingServerData();
             }
             Alert.alert('Export ready', json.slice(0, 240) + '…');
+            noteMissingServerData();
         } catch (err: any) {
             Alert.alert(t('common.error'), err?.response?.data?.message ?? 'Export failed.');
         }

@@ -6,6 +6,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Experiment, experiments } from '../services/experiments';
 
 jest.mock('../services/auth', () => ({ useAuth: () => ({ user: { uid: 'ada@x.com' } }) }));
+jest.mock('../services/toast', () => ({ showToast: jest.fn() }));
+import { showToast } from '../services/toast';
 
 import ExperimentEditScreen from './ExperimentEditScreen';
 
@@ -79,6 +81,41 @@ describe('ExperimentEditScreen', () => {
         await waitFor(() => expect(navigation.goBack).toHaveBeenCalled());
         expect(navigation.goBack).toHaveBeenCalledTimes(1);
         expect(await experiments.list(UID)).toHaveLength(1);
+    });
+
+    it('keeps the buttons working after a failed save, and says so', async () => {
+        // setItem is already a jest mock (jest.setup.js): a one-off rejection, no spy to restore.
+        (AsyncStorage.setItem as jest.Mock).mockRejectedValueOnce(new Error('disk full'));
+        const navigation = renderScreen();
+        const start = await screen.findByRole('button', { name: /start experiment/i });
+        fillBefore();
+
+        fireEvent.press(start);
+        await waitFor(() => expect(showToast).toHaveBeenCalledWith(expect.stringMatching(/could not save/i), 'warning'));
+        expect(navigation.goBack).not.toHaveBeenCalled();
+
+        fireEvent.press(start);
+        await waitFor(() => expect(navigation.goBack).toHaveBeenCalled());
+        expect(await experiments.list(UID)).toHaveLength(1);
+    });
+
+    it('goes back when the experiment no longer exists', async () => {
+        const navigation = renderScreen({ id: 'gone' });
+
+        await waitFor(() => expect(navigation.goBack).toHaveBeenCalled());
+    });
+
+    it('cannot finish until what happened and the new % are filled', async () => {
+        await experiments.save(UID, openExperiment);
+        const navigation = renderScreen({ id: 'e1' });
+        const finish = await screen.findByRole('button', { name: /finish experiment/i });
+
+        fireEvent.press(finish);
+        fireEvent.changeText(screen.getByLabelText('What actually happened'), 'Nobody laughed');
+        fireEvent.press(finish);
+
+        expect(navigation.goBack).not.toHaveBeenCalled();
+        expect((await experiments.list(UID))[0].closedAt).toBeUndefined();
     });
 
     it('finishes an open experiment with what happened and the new %', async () => {

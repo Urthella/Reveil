@@ -97,10 +97,9 @@ const STRINGS: Record<Locale, Record<string, string>> = {
         'recovery.crisisEmergency': 'Emergency (TR) — 112',
         'recovery.crisisDisclaimer': 'Reveil does not provide medical advice. For severe withdrawal (alcohol, benzodiazepines, opioids), please contact a doctor or hospital — withdrawal can be medically dangerous.',
         'recovery.crisisCall': 'Call',
-        'experiments.tab': 'Experiments',
         'experiments.introTitle': 'Test a thought with a small experiment',
         'experiments.introBody': 'Write down a belief and how strongly you hold it. Predict what will happen, try one small step in real life, then look at what actually happened.',
-        'experiments.notTherapy': 'This is not therapy. For a free psychologist, book a Healthy Life Center (Sağlıklı Hayat Merkezi) appointment on MHRS: mhrs.gov.tr or 182.',
+        'experiments.notTherapy': 'This is not therapy. It is a way to test your own thoughts with small, safe experiments. For a free psychologist, book a Healthy Life Center (Sağlıklı Hayat Merkezi) appointment on MHRS: mhrs.gov.tr or 182.',
         'experiments.supportLines': 'Support lines',
         'experiments.adult': 'I am 18 or older',
         'experiments.minor': 'I am under 18',
@@ -111,7 +110,6 @@ const STRINGS: Record<Locale, Record<string, string>> = {
         'experiments.emptyBody': 'Pick one belief that holds you back and test it with one small step.',
         'experiments.open': 'Open',
         'experiments.done': 'Done',
-        'experiments.screenTitle': 'Experiment',
         'experiments.belief': 'Belief',
         'experiments.beliefHint': 'e.g. If I speak up in the meeting, people will think I am stupid.',
         'experiments.beliefBefore': 'How much I believe it',
@@ -129,7 +127,9 @@ const STRINGS: Record<Locale, Record<string, string>> = {
         'experiments.crisisTitle': 'You don\'t have to test this alone',
         'experiments.crisisBody': 'Thoughts like this are better talked through with someone than tested alone. Your experiment is saved.',
         'experiments.ok': 'OK',
-        'experiments.exportNoServer': 'The server could not be reached, so this file holds only your experiments.',
+        'experiments.exportNoServer': 'Your server data could not be included, so this file holds only your experiments.',
+        'experiments.saveFailed': 'Could not save. Please try again.',
+        'profile.deleteBody': 'Permanently removes your habits, logs, AI feedback, reminders, and account from the server, and the experiments stored on this phone. This cannot be undone.',
         'profile.theme': 'Appearance',
         'profile.themeLight': 'Light',
         'profile.themeDark': 'Dark',
@@ -272,10 +272,9 @@ const STRINGS: Record<Locale, Record<string, string>> = {
         'recovery.crisisEmergency': 'Acil Çağrı Merkezi — 112',
         'recovery.crisisDisclaimer': 'Reveil tıbbi tavsiye sunmaz. Ağır çekilme (alkol, benzodiazepin, opioid) tıbben tehlikeli olabilir — lütfen bir hekim veya hastane ile iletişime geç.',
         'recovery.crisisCall': 'Ara',
-        'experiments.tab': 'Deneyler',
         'experiments.introTitle': 'Bir düşünceni küçük bir deneyle sına',
         'experiments.introBody': 'Bir inancını ve ona ne kadar inandığını yaz. Ne olacağını tahmin et, gerçek hayatta küçük bir adım at, sonra gerçekte ne olduğuna bak.',
-        'experiments.notTherapy': 'Bu terapi değil. Ücretsiz psikolog için MHRS\'den (mhrs.gov.tr ya da 182) bir Sağlıklı Hayat Merkezi\'ne randevu alabilirsin.',
+        'experiments.notTherapy': 'Bu terapi değil; kendi düşüncelerini küçük ve güvenli deneylerle sınamanın bir yolu. Ücretsiz psikolog için MHRS\'den (mhrs.gov.tr ya da 182) bir Sağlıklı Hayat Merkezi\'ne randevu alabilirsin.',
         'experiments.supportLines': 'Destek hatları',
         'experiments.adult': '18 yaşında veya daha büyüğüm',
         'experiments.minor': '18 yaşından küçüğüm',
@@ -286,7 +285,6 @@ const STRINGS: Record<Locale, Record<string, string>> = {
         'experiments.emptyBody': 'Seni durduran bir inancı seç ve küçük bir adımla sına.',
         'experiments.open': 'Açık',
         'experiments.done': 'Tamamlanan',
-        'experiments.screenTitle': 'Deney',
         'experiments.belief': 'İnanç',
         'experiments.beliefHint': 'Örn. Toplantıda konuşursam insanlar beni aptal sanar.',
         'experiments.beliefBefore': 'Ne kadar inanıyorum',
@@ -304,7 +302,9 @@ const STRINGS: Record<Locale, Record<string, string>> = {
         'experiments.crisisTitle': 'Bunu tek başına sınamak zorunda değilsin',
         'experiments.crisisBody': 'Böyle düşünceleri tek başına sınamak yerine biriyle konuşmak daha iyi. Deneyin kaydedildi.',
         'experiments.ok': 'Tamam',
-        'experiments.exportNoServer': 'Sunucuya ulaşılamadı; bu dosyada yalnızca deneylerin var.',
+        'experiments.exportNoServer': 'Sunucudaki verilerin eklenemedi; bu dosyada yalnızca deneylerin var.',
+        'experiments.saveFailed': 'Kaydedilemedi. Lütfen tekrar dene.',
+        'profile.deleteBody': 'Alışkanlıklarını, kayıtlarını, AI geri bildirimlerini, hatırlatmalarını ve hesabını sunucudan, bu telefondaki deneylerini de kalıcı olarak siler. Geri alınamaz.',
         'profile.theme': 'Görünüm',
         'profile.themeLight': 'Açık',
         'profile.themeDark': 'Koyu',
@@ -395,4 +395,9 @@ export function subscribeLocale(cb: (loc: Locale) => void): () => void {
 
 export function t(key: string): string {
     return STRINGS[current][key] ?? STRINGS.en[key] ?? key;
+}
+
+/** Percent in the current locale: Turkish writes the sign first (%80). */
+export function pct(n: number): string {
+    return current === 'tr' ? `%${n}` : `${n}%`;
 }
