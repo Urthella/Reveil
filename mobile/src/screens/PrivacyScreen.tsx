@@ -11,7 +11,7 @@ const SECTIONS_EN: Section[] = [
     {
         icon: '📦',
         h: 'What Reveil collects',
-        p: 'Reveil stores only the information you create: your habits, daily completion logs, optional mood (1–10) and notes, AI feedback the system generates, reminders you set, and Expo push tokens needed to deliver them. Email and Firebase UID are kept for sign-in. Behavioural experiments (the Experiments tab) are stored only on this phone: they never reach our server or any AI, and Delete account removes them.',
+        p: 'Reveil stores only the information you create: your habits, daily completion logs, optional mood (1–10) and notes, AI feedback the system generates, reminders you set, and Expo push tokens needed to deliver them. Email and Firebase UID are kept for sign-in. Behavioural experiments (the Experiments tab) stay on this phone and never reach our server or any AI. If your Android phone backs up to your Google account, that backup includes them too. Delete account removes them from this phone.',
     },
     {
         icon: '🚫',
@@ -44,7 +44,7 @@ const SECTIONS_TR: Section[] = [
     {
         icon: '📦',
         h: 'Reveil neyi toplar',
-        p: 'Reveil yalnızca senin oluşturduğun veriyi tutar: alışkanlıklar, günlük tamamlama kayıtları, opsiyonel mood (1–10) ve notlar, sistemin ürettiği AI geri bildirim, kurduğun hatırlatmalar ve push gönderimi için gerekli Expo token\'ları. Giriş için e-posta ve Firebase UID saklanır. Davranışsal deneyler (Deneyler sekmesi) yalnızca bu telefonda saklanır: sunucumuza veya herhangi bir yapay zekâya gitmez, Hesabı sil onları da siler.',
+        p: 'Reveil yalnızca senin oluşturduğun veriyi tutar: alışkanlıklar, günlük tamamlama kayıtları, opsiyonel mood (1–10) ve notlar, sistemin ürettiği AI geri bildirim, kurduğun hatırlatmalar ve push gönderimi için gerekli Expo token\'ları. Giriş için e-posta ve Firebase UID saklanır. Davranışsal deneyler (Deneyler sekmesi) bu telefonda kalır; sunucumuza veya herhangi bir yapay zekâya gitmez. Android telefonun Google hesabına yedekleniyorsa bu yedek onları da içerir. Hesabı sil onları bu telefondan siler.',
     },
     {
         icon: '🚫',

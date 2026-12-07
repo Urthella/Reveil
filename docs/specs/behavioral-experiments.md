@@ -137,7 +137,7 @@ Each screen follows the house components (`Card`, `PrimaryButton`, `Chip`, `Empt
 | Tab | `ExperimentsTab` → `ExperimentsScreen`: intro, under-18 view or list. The tab icon is an emoji, following the existing tab bar convention (🧪) |
 | Form | stack route `ExperimentEdit`, params `{ id?: string; retestOf?: string }`: new, edit, close, read-only view and re-test |
 | Profile | `onDelete` clears experiments; `onExport` merges them in |
-| Privacy | the EN/TR "What Reveil collects" section says experiments stay on the phone, never reach the server or any AI, and are removed by Delete account |
+| Privacy | the EN/TR "What Reveil collects" section says experiments stay on the phone, never reach the server or any AI, are included in an Android phone's Google backup, and are removed from the phone by Delete account (iOS AsyncStorage is excluded from iCloud backup by default) |
 
 ## Acceptance tests (Jest, written first)
 
