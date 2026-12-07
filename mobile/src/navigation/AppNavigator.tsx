@@ -17,6 +17,8 @@ import NotificationFeedScreen from '../screens/NotificationFeedScreen';
 import PrivacyScreen from '../screens/PrivacyScreen';
 import BreathingScreen from '../screens/BreathingScreen';
 import CrisisScreen from '../screens/CrisisScreen';
+import ExperimentsScreen from '../screens/ExperimentsScreen';
+import ExperimentEditScreen from '../screens/ExperimentEditScreen';
 import AdminScreen from '../screens/AdminScreen';
 import { getLocale } from '../services/i18n';
 import { hapticTap } from '../services/haptics';
@@ -30,6 +32,7 @@ export const navigationRef = createNavigationContainerRef<RootStackParamList>();
 export type MainTabParamList = {
     DashboardTab: undefined;
     HabitsTab: undefined;
+    ExperimentsTab: undefined;
     FeedbackTab: { habitId?: string } | undefined;
     ProfileTab: undefined;
 };
@@ -48,6 +51,7 @@ export type RootStackParamList = {
     Privacy: undefined;
     Breathing: undefined;
     Crisis: undefined;
+    ExperimentEdit: { id?: string; retestOf?: string };
     Admin: undefined;
     // Aliases preserved so any deep-link or in-app navigation still resolves
     // — Dashboard/Habits buttons just bounce to the tab.
@@ -90,6 +94,7 @@ interface TabItem {
 const TAB_ITEMS: TabItem[] = [
     { name: 'DashboardTab', icon: '🏠', en: 'Home', tr: 'Ana sayfa' },
     { name: 'HabitsTab', icon: '📋', en: 'Habits', tr: 'Alışkanlıklar' },
+    { name: 'ExperimentsTab', icon: '🧪', en: 'Experiments', tr: 'Deneyler' },
     { name: 'FeedbackTab', icon: '🤖', en: 'AI', tr: 'AI' },
     { name: 'ProfileTab', icon: '👤', en: 'Profile', tr: 'Profil' },
 ];
@@ -143,6 +148,9 @@ function ReveilTabBar({ state, navigation }: BottomTabBarProps) {
                                 </Text>
                             </View>
                             <Text
+                                numberOfLines={1}
+                                adjustsFontSizeToFit
+                                minimumFontScale={0.8}
                                 style={[
                                     tabBarStyles.label,
                                     {
@@ -223,6 +231,11 @@ function MainTabs() {
                 options={{ title: getLocale() === 'tr' ? 'Alışkanlıklar' : 'Habits' }}
             />
             <Tab.Screen
+                name="ExperimentsTab"
+                component={ExperimentsScreen}
+                options={{ title: getLocale() === 'tr' ? 'Deneyler' : 'Experiments' }}
+            />
+            <Tab.Screen
                 name="FeedbackTab"
                 component={FeedbackScreen}
                 options={{ title: getLocale() === 'tr' ? 'AI Koç' : 'AI Coach' }}
@@ -281,6 +294,11 @@ export default function AppNavigator({ initialRoute }: Props) {
                 <Stack.Screen name="Privacy" component={PrivacyScreen} options={{ title: 'Privacy' }} />
                 <Stack.Screen name="Breathing" component={BreathingScreen} options={{ title: '' }} />
                 <Stack.Screen name="Crisis" component={CrisisScreen} options={{ title: '' }} />
+                <Stack.Screen
+                    name="ExperimentEdit"
+                    component={ExperimentEditScreen}
+                    options={{ title: getLocale() === 'tr' ? 'Deney' : 'Experiment' }}
+                />
                 <Stack.Screen name="Admin" component={AdminScreen} options={{ title: 'Admin' }} />
                 {/* Legacy alias screens — preserved so any in-app navigate('Dashboard')
                     or navigate('Habits') call still resolves. They simply push the

@@ -7,9 +7,11 @@ import PrimaryButton from '../components/PrimaryButton';
 import Toggle from '../components/Toggle';
 import XpBar from '../components/XpBar';
 import { useAuth } from '../services/auth';
+import { experiments } from '../services/experiments';
 import { authService, dashboardService, LevelInfo } from '../services/api';
 import { getLocale, setLocale, subscribeLocale, t } from '../services/i18n';
 import { prefs } from '../services/preferences';
+import { showToast } from '../services/toast';
 import { setDensity, useDensity } from '../services/density';
 import { setThemePreference, useThemePreference, ThemePreference } from '../services/theme';
 import { PreferredTone } from '../services/preferences';
@@ -113,7 +115,7 @@ export default function ProfileScreen({ navigation }: any) {
     const onDelete = () => {
         Alert.alert(
             t('profile.deleteAccount'),
-            'Permanently removes your habits, logs, AI feedback, reminders, and account from the server. This cannot be undone.',
+            'Permanently removes your habits, logs, AI feedback, reminders, and account from the server, and the experiments stored on this phone. This cannot be undone.',
             [
                 { text: t('common.cancel'), style: 'cancel' },
                 {
@@ -123,6 +125,7 @@ export default function ProfileScreen({ navigation }: any) {
                         try { await authService.deleteMe(); } catch {
                             // ignore — fall through to local cleanup so the user can always escape
                         }
+                        if (user) await experiments.clear(user.uid);
                         await prefs.setOnboarded(false);
                         await signOutUser();
                         navigation.replace('Onboarding');
@@ -134,7 +137,8 @@ export default function ProfileScreen({ navigation }: any) {
 
     const onExport = async () => {
         try {
-            const data = await authService.exportData();
+            const { data, serverIncluded } = await experiments.withExport(user?.uid ?? '', authService.exportData);
+            if (!serverIncluded) showToast(t('experiments.exportNoServer'), 'warning');
             const json = JSON.stringify(data, null, 2);
 
             // Lazy-import the Expo modules so this screen still renders in test
